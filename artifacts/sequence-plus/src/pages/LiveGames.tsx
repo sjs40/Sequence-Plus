@@ -48,7 +48,7 @@ export default function LiveGames() {
   const { data: games = [], isLoading, refetch } = useGetGamesToday();
 
   useEffect(() => {
-    const interval = setInterval(() => refetch(), 5000);
+    const interval = setInterval(() => refetch(), 60_000);
     return () => clearInterval(interval);
   }, [refetch]);
 
