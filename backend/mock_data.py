@@ -1,0 +1,155 @@
+"""Mock data for Sequence+ when no real data is loaded."""
+
+MOCK_PITCHERS = [
+    {"pitcher_id": 669373, "name": "Shane Bieber"},
+    {"pitcher_id": 605483, "name": "Corbin Burnes"},
+    {"pitcher_id": 592789, "name": "Zac Gallen"},
+]
+
+MOCK_BASELINE = [
+    {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 42.3, "n": 512, "delta_vs_baseline": None},
+    {"pitch_type": "SL", "pitch_name": "Slider", "pct": 28.7, "n": 347, "delta_vs_baseline": None},
+    {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 16.4, "n": 198, "delta_vs_baseline": None},
+    {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 12.6, "n": 153, "delta_vs_baseline": None},
+]
+
+MOCK_COUNT_MATRIX = [
+    {"context": "0-0", "n": 248, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 58.1, "n": 144, "delta_vs_baseline": 15.8},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 22.2, "n": 55, "delta_vs_baseline": -6.5},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 11.3, "n": 28, "delta_vs_baseline": -5.1},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 8.5, "n": 21, "delta_vs_baseline": -4.1},
+    ]},
+    {"context": "1-0", "n": 121, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 45.5, "n": 55, "delta_vs_baseline": 3.2},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 31.4, "n": 38, "delta_vs_baseline": 2.7},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 14.0, "n": 17, "delta_vs_baseline": -2.4},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 9.1, "n": 11, "delta_vs_baseline": -3.5},
+    ]},
+    {"context": "0-1", "n": 134, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 38.1, "n": 51, "delta_vs_baseline": -4.2},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 35.1, "n": 47, "delta_vs_baseline": 6.4},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 18.7, "n": 25, "delta_vs_baseline": 2.3},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 8.2, "n": 11, "delta_vs_baseline": -4.4},
+    ]},
+    {"context": "0-2", "n": 87, "pitches": [
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 41.4, "n": 36, "delta_vs_baseline": 12.7},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 25.3, "n": 22, "delta_vs_baseline": 12.7},
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 20.7, "n": 18, "delta_vs_baseline": -21.6},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 12.6, "n": 11, "delta_vs_baseline": -3.8},
+    ]},
+    {"context": "1-1", "n": 108, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 39.8, "n": 43, "delta_vs_baseline": -2.5},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 33.3, "n": 36, "delta_vs_baseline": 4.6},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 16.7, "n": 18, "delta_vs_baseline": 0.3},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 10.2, "n": 11, "delta_vs_baseline": -2.4},
+    ]},
+    {"context": "2-1", "n": 64, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 46.9, "n": 30, "delta_vs_baseline": 4.6},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 29.7, "n": 19, "delta_vs_baseline": 1.0},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 17.2, "n": 11, "delta_vs_baseline": 0.8},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 6.3, "n": 4, "delta_vs_baseline": -6.3},
+    ]},
+    {"context": "1-2", "n": 89, "pitches": [
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 38.2, "n": 34, "delta_vs_baseline": 9.5},
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 30.3, "n": 27, "delta_vs_baseline": -12.0},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 19.1, "n": 17, "delta_vs_baseline": 6.5},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 12.4, "n": 11, "delta_vs_baseline": -4.0},
+    ]},
+    {"context": "3-2", "n": 42, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 52.4, "n": 22, "delta_vs_baseline": 10.1},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 28.6, "n": 12, "delta_vs_baseline": -0.1},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 11.9, "n": 5, "delta_vs_baseline": -4.5},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 7.1, "n": 3, "delta_vs_baseline": -5.5},
+    ]},
+]
+
+MOCK_PREV_PITCH_MATRIX = [
+    {"context": "First Pitch", "n": 248, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 58.1, "n": 144, "delta_vs_baseline": 15.8},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 22.2, "n": 55, "delta_vs_baseline": -6.5},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 11.3, "n": 28, "delta_vs_baseline": -5.1},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 8.5, "n": 21, "delta_vs_baseline": -4.1},
+    ]},
+    {"context": "FF | Called Strike", "n": 142, "pitches": [
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 38.7, "n": 55, "delta_vs_baseline": 10.0},
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 31.0, "n": 44, "delta_vs_baseline": -11.3},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 19.0, "n": 27, "delta_vs_baseline": 2.6},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 11.3, "n": 16, "delta_vs_baseline": -1.3},
+    ]},
+    {"context": "FF | Swinging Strike", "n": 78, "pitches": [
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 44.9, "n": 35, "delta_vs_baseline": 16.2},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 26.9, "n": 21, "delta_vs_baseline": 10.5},
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 19.2, "n": 15, "delta_vs_baseline": -23.1},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 9.0, "n": 7, "delta_vs_baseline": -3.6},
+    ]},
+    {"context": "FF | Foul", "n": 95, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 45.3, "n": 43, "delta_vs_baseline": 3.0},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 30.5, "n": 29, "delta_vs_baseline": 1.8},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 14.7, "n": 14, "delta_vs_baseline": 2.1},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 9.5, "n": 9, "delta_vs_baseline": -6.9},
+    ]},
+    {"context": "SL | Swinging Strike", "n": 61, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 49.2, "n": 30, "delta_vs_baseline": 6.9},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 26.2, "n": 16, "delta_vs_baseline": -2.5},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 16.4, "n": 10, "delta_vs_baseline": 3.8},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 8.2, "n": 5, "delta_vs_baseline": -8.2},
+    ]},
+    {"context": "FF | Ball", "n": 88, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 47.7, "n": 42, "delta_vs_baseline": 5.4},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 27.3, "n": 24, "delta_vs_baseline": -1.4},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 15.9, "n": 14, "delta_vs_baseline": -0.5},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 9.1, "n": 8, "delta_vs_baseline": -3.5},
+    ]},
+]
+
+MOCK_PREV_TWO_PITCH_MATRIX = [
+    {"context": "FF | Called Strike \u2192 SL | Swinging Strike", "n": 38, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 44.7, "n": 17, "delta_vs_baseline": 2.4},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 28.9, "n": 11, "delta_vs_baseline": 12.5},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 18.4, "n": 7, "delta_vs_baseline": -10.3},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 7.9, "n": 3, "delta_vs_baseline": -4.7},
+    ]},
+    {"context": "FF | Called Strike \u2192 FF | Called Strike", "n": 44, "pitches": [
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 40.9, "n": 18, "delta_vs_baseline": 12.2},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 29.5, "n": 13, "delta_vs_baseline": 16.9},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 18.2, "n": 8, "delta_vs_baseline": 1.8},
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 11.4, "n": 5, "delta_vs_baseline": -30.9},
+    ]},
+    {"context": "FF | Swinging Strike \u2192 SL | Foul", "n": 29, "pitches": [
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 51.7, "n": 15, "delta_vs_baseline": 23.0},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 27.6, "n": 8, "delta_vs_baseline": 11.2},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 13.8, "n": 4, "delta_vs_baseline": 1.2},
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 6.9, "n": 2, "delta_vs_baseline": -35.4},
+    ]},
+    {"context": "SL | Called Strike \u2192 FF | Foul", "n": 22, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 45.5, "n": 10, "delta_vs_baseline": 3.2},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 36.4, "n": 8, "delta_vs_baseline": 7.7},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 18.2, "n": 4, "delta_vs_baseline": 1.8},
+    ]},
+    {"context": "FF | Ball \u2192 FF | Called Strike", "n": 35, "pitches": [
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 37.1, "n": 13, "delta_vs_baseline": 8.4},
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 34.3, "n": 12, "delta_vs_baseline": -8.0},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 17.1, "n": 6, "delta_vs_baseline": 4.5},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 11.4, "n": 4, "delta_vs_baseline": -5.0},
+    ]},
+]
+
+
+def get_mock_dashboard(pitcher_id: int, batter_hand: str, season: int) -> dict:
+    """Return mock dashboard data for a given pitcher."""
+    pitcher = next((p for p in MOCK_PITCHERS if p["pitcher_id"] == pitcher_id), MOCK_PITCHERS[0])
+    return {
+        "pitcher": pitcher,
+        "filters": {"batter_hand": batter_hand, "season": season},
+        "baseline": MOCK_BASELINE,
+        "count_matrix": MOCK_COUNT_MATRIX,
+        "previous_pitch_matrix": MOCK_PREV_PITCH_MATRIX,
+        "previous_two_pitch_matrix": MOCK_PREV_TWO_PITCH_MATRIX,
+        "meta": {
+            "last_updated": None,
+            "total_pitches": 1210,
+            "is_mock": True,
+            "data_mode": "mock",
+        },
+    }

@@ -1,0 +1,378 @@
+Build a web app called Sequence+.
+
+Sequence+ is a baseball pitch sequencing analytics dashboard. It analyzes a pitcher’s pitch mix by count, previous pitch, and previous two pitches, split by batter handedness. The app should be fast, clean, and usable, with a modern dashboard UI similar to the provided mockup: dark theme, left sidebar, top controls, clean matrix cards, compact tables, clear sample sizes, and color-coded deltas.
+
+Core goal:
+Given a selected pitcher, batter handedness, and season, show:
+1. Baseline pitch mix
+2. Pitch mix by count
+3. Pitch mix by previous pitch type + previous pitch outcome
+4. Pitch mix by previous two pitches
+5. Delta vs baseline
+6. Percentages and sample sizes for every row/cell
+
+Use 2026 MLB Statcast pitch-level data via pybaseball/Baseball Savant.
+
+TECH STACK
+Use:
+- Frontend: React with Vite
+- Backend: FastAPI
+- Data processing: Python, pandas
+- Database: DuckDB
+- Optional export/cache format: Parquet
+- Styling: modern dark dashboard CSS, no heavy UI framework required unless helpful
+- Charts/tables: normal React tables/cards are fine for V1
+
+PROJECT STRUCTURE
+Create this structure:
+
+/backend
+  main.py
+  data_pipeline.py
+  aggregations.py
+  db.py
+  player_lookup.py
+  requirements.txt
+
+/frontend
+  package.json
+  src/
+    App.jsx
+    api.js
+    components/
+      Sidebar.jsx
+      TopControls.jsx
+      BaselineCards.jsx
+      CountMatrix.jsx
+      PreviousPitchMatrix.jsx
+      PreviousTwoPitchMatrix.jsx
+      MetricCard.jsx
+      LoadingSkeleton.jsx
+    styles.css
+
+/data
+  sequence_plus.duckdb
+  statcast_2026_narrow.parquet
+
+README.md
+
+DATA ARCHITECTURE
+Do not query pybaseball live every time the user changes filters. That would be too slow.
+
+Use this flow:
+1. Pull Statcast data.
+2. Narrow it to only the columns needed for V1.
+3. Store the cleaned narrow data in DuckDB and Parquet.
+4. Precompute or quickly compute aggregates from DuckDB.
+5. Frontend requests small JSON payloads from FastAPI.
+
+For V1, only keep these columns if available:
+- game_date
+- game_pk
+- pitcher
+- player_name
+- batter
+- stand
+- p_throws
+- balls
+- strikes
+- pitch_type
+- pitch_name
+- description
+- events
+- at_bat_number
+- pitch_number
+
+Also create derived columns:
+- count: balls-strikes as string, e.g. “0-0”, “1-2”
+- prior_pitch_type
+- prior_pitch_description
+- prior2_pitch_type
+- prior2_pitch_description
+- prior_sequence_key
+- prior2_sequence_key
+
+Sort pitch data by:
+game_date, game_pk, at_bat_number, pitch_number
+
+Previous pitch logic:
+Within each plate appearance, grouped by game_pk + at_bat_number:
+- prior_pitch_type = shift(1) of pitch_type
+- prior_pitch_description = shift(1) of description
+- prior2_pitch_type = shift(2) of pitch_type
+- prior2_pitch_description = shift(2) of description
+
+The first pitch of every plate appearance should have:
+- prior_sequence_key = “First Pitch”
+- prior2_sequence_key = “First Pitch”
+
+For pitch outcomes, normalize Statcast description into friendly buckets:
+- called_strike => Called Strike
+- swinging_strike, swinging_strike_blocked => Swinging Strike
+- foul, foul_tip, foul_bunt => Foul
+- ball, blocked_ball, pitchout => Ball
+- hit_into_play => In Play
+- hit_by_pitch => HBP
+- other descriptions => Other
+
+DATA MODES
+Implement two data modes.
+
+DEV MODE:
+Used while building and iterating.
+- Pull only one or a few pitchers.
+- Use environment variable DATA_MODE=dev.
+- Use environment variable DEV_PITCHER_IDS as comma-separated MLBAM pitcher IDs.
+- Default to one pitcher if no env var exists.
+- This mode should be fast.
+
+PROD MODE:
+Used later after app structure is stable.
+- Pull all pitchers / all available 2026 Statcast data.
+- Use DATA_MODE=prod.
+- Do not run full season pulls on app startup.
+- Full data loading should be a manual command.
+
+COMMANDS
+Create command-line functions in data_pipeline.py:
+
+1. load_dev_data
+- Pull 2026 data for DEV_PITCHER_IDS using pybaseball.statcast_pitcher.
+- Store narrow cleaned data.
+- Rebuild aggregates.
+
+2. load_full_season
+- Pull full 2026 season-to-date data using pybaseball.statcast.
+- This should be manual only.
+- Store narrow cleaned data.
+- Rebuild aggregates.
+
+3. update_daily
+- Pull only yesterday and today.
+- Append/upsert into DuckDB.
+- Use a unique key based on game_pk + at_bat_number + pitch_number + pitcher.
+- Rebuild aggregates.
+
+Do not repeatedly pull the entire season every night.
+
+BACKEND API
+Create FastAPI endpoints:
+
+GET /health
+Returns app status.
+
+GET /pitchers
+Returns list of available pitchers from the database:
+[
+  { "pitcher_id": 123, "name": "Pitcher Name" }
+]
+
+GET /dashboard
+Query params:
+- pitcher_id
+- batter_hand: L, R, or ALL
+- season: 2026
+
+Returns one JSON payload containing:
+- selected pitcher info
+- baseline pitch mix
+- count matrix
+- previous pitch matrix
+- previous two pitch matrix
+- metadata: last_updated, total_pitches, filters
+
+The response shape should be easy for React to render.
+
+Example structure:
+{
+  "pitcher": { "id": 123, "name": "Pitcher Name" },
+  "filters": { "batter_hand": "L", "season": 2026 },
+  "baseline": [
+    { "pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 45.2, "n": 522 }
+  ],
+  "count_matrix": [
+    {
+      "context": "0-0",
+      "n": 250,
+      "pitches": [
+        { "pitch_type": "FF", "pct": 50.0, "n": 125, "delta_vs_baseline": 4.8 }
+      ]
+    }
+  ],
+  "previous_pitch_matrix": [
+    {
+      "context": "FF | Called Strike",
+      "n": 90,
+      "pitches": [
+        { "pitch_type": "SL", "pct": 41.1, "n": 37, "delta_vs_baseline": 12.5 }
+      ]
+    }
+  ],
+  "previous_two_pitch_matrix": [
+    {
+      "context": "FF | Called Strike → SL | Foul",
+      "n": 30,
+      "pitches": [
+        { "pitch_type": "CH", "pct": 26.7, "n": 8, "delta_vs_baseline": 9.4 }
+      ]
+    }
+  ]
+}
+
+AGGREGATION LOGIC
+Baseline:
+For selected pitcher + batter hand:
+pitch_type count / total pitches.
+
+Count matrix:
+For each count:
+pitch_type count / total pitches in that count.
+Also calculate delta vs baseline for the same pitch_type.
+
+Previous pitch matrix:
+For each prior_sequence_key:
+pitch_type count / total pitches after that prior sequence.
+Also calculate delta vs baseline.
+
+Previous two pitch matrix:
+For each prior2_sequence_key:
+pitch_type count / total pitches after that two-pitch sequence.
+Also calculate delta vs baseline.
+
+Sample sizes:
+Every row/context must include total n.
+Every pitch mix entry must include pitch-specific n.
+If n < 10, visually de-emphasize in frontend.
+If n < 5, show a “low sample” indicator.
+
+UI DESIGN
+Create a polished dashboard UI similar to the mockup.
+
+Layout:
+- Dark background
+- Left sidebar with app name Sequence+
+- Sidebar sections:
+  - Dashboard
+  - Pitch Mix
+  - Counts
+  - Prior Pitch
+  - Prior 2 Pitches
+  - Future: Location
+  - Future: Pitch Tunnels
+  - Future: Sequence Tree
+- Main content area
+- Top control bar:
+  - Pitcher selector
+  - Batter hand selector: All / LHB / RHB
+  - Season selector: 2026
+  - Refresh data button
+- Header:
+  - “Pitch Sequencing Dashboard”
+  - selected pitcher name
+  - total pitch sample
+  - last updated timestamp
+
+Dashboard content:
+1. Baseline Pitch Mix cards
+- Cards for each pitch type
+- Show pitch type, pitch name, usage %, n
+- Small usage bar
+
+2. Count Matrix
+- Grid/table with counts as rows: 0-0, 1-0, 0-1, 2-0, 1-1, 0-2, 3-0, 2-1, 1-2, 3-1, 2-2, 3-2
+- Columns are pitch types
+- Each cell shows:
+  - usage %
+  - delta vs baseline in smaller text
+  - n
+- Positive deltas should look visually distinct from negative deltas.
+- Do not use garish colors; keep it professional.
+
+3. Previous Pitch Matrix
+- Table grouped by prior pitch type and prior outcome.
+- Example row: “FF | Called Strike”
+- Columns are current pitch types.
+- Each cell shows pct, delta, n.
+
+4. Previous Two Pitch Matrix
+- More compact table.
+- Since this can get large, default to top contexts by sample size.
+- Include a toggle or dropdown:
+  - Top 25 contexts
+  - Top 50 contexts
+  - All contexts
+- Include low-sample warning.
+
+5. Global UX requirements
+- Fast initial render
+- Loading skeletons while API requests are running
+- No giant blank screen
+- Responsive enough for laptop and tablet
+- Tables should be scrollable horizontally if needed
+- Sticky top controls
+- Clean typography
+- Avoid clutter
+
+PERFORMANCE REQUIREMENTS
+- Do not run pybaseball pulls from frontend interactions.
+- Do not do heavy pandas processing inside every request if avoidable.
+- Cache dashboard API responses in memory by:
+  pitcher_id + batter_hand + season
+- Clear cache when data is refreshed.
+- Keep API responses compact.
+- Use DuckDB queries or precomputed aggregate tables.
+- The user should feel like selecting a pitcher is instant or near-instant after data exists.
+
+REFRESH BUTTON
+For now, the refresh button can call a backend endpoint:
+POST /refresh-dev
+This should only work in dev mode.
+It should reload DEV_PITCHER_IDS and rebuild the database.
+Return success/failure and last_updated.
+
+Do not run full-season refresh from the UI.
+
+README
+Include clear instructions:
+1. Install backend dependencies.
+2. Install frontend dependencies.
+3. Set DATA_MODE=dev.
+4. Set DEV_PITCHER_IDS.
+5. Run dev data load.
+6. Start FastAPI.
+7. Start Vite frontend.
+
+Include example:
+DEV_PITCHER_IDS=669373
+DATA_MODE=dev
+
+Also explain that production mode should do:
+- one full initial load
+- then daily incremental update
+
+IMPORTANT PRODUCT DETAILS
+The name is locked:
+Sequence+
+
+The product should feel like a real baseball intelligence tool, not a toy dashboard.
+
+V1 includes:
+- Pitcher selector
+- Batter handedness
+- Count matrix
+- Previous pitch matrix
+- Previous two pitch matrix
+- Delta vs baseline
+- Percentages
+- Sample sizes
+
+Do not build V2 yet, but leave placeholders/navigation for:
+- Location
+- Expected vs actual
+- Pitch tunnel visualization
+- Search feature
+- Interactive sequence trees
+
+Seed the app with mock data if real data is not loaded yet, but make it obvious in the UI that it is mock/demo data. Once real data exists, use the database.
+
+Build the full working app.

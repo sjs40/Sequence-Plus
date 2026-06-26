@@ -1,36 +1,65 @@
-# [Project name]
+# Sequence+
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A professional baseball pitch sequencing analytics dashboard. Analyzes a pitcher's pitch mix by count, previous pitch, and previous two pitches — split by batter handedness.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- `cd backend && FASTAPI_PORT=8001 DATA_MODE=dev python main.py` — start FastAPI backend (port 8001)
+- `PORT=8080 FASTAPI_PORT=8001 pnpm --filter @workspace/api-server run dev` — start Express proxy (port 8080, routes /api to FastAPI)
+- `PORT=21473 BASE_PATH=/ pnpm --filter @workspace/sequence-plus run dev` — start Vite frontend (port 21473)
+- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas
+
+## Data Pipeline
+
+```bash
+# Set env vars
+export DATA_MODE=dev
+export DEV_PITCHER_IDS=669373   # comma-separated MLBAM IDs
+
+# Load dev pitcher data
+python backend/data_pipeline.py load_dev_data
+
+# Full season load (one-time manual)
+python backend/data_pipeline.py load_full_season
+
+# Daily incremental update
+python backend/data_pipeline.py update_daily
+```
 
 ## Stack
 
-- pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- Frontend: React + Vite, TypeScript, Tailwind CSS
+- Backend: Python FastAPI (port 8001), proxied via Express (port 8080)
+- Database: DuckDB (`backend/data/sequence_plus.duckdb`)
+- Data source: pybaseball / MLB Statcast
+- API codegen: Orval (from OpenAPI spec at lib/api-spec/openapi.yaml)
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `backend/main.py` — FastAPI app
+- `backend/db.py` — DuckDB connection and schema
+- `backend/aggregations.py` — pitch mix aggregation logic
+- `backend/data_pipeline.py` — data loading commands
+- `backend/mock_data.py` — demo data (shown when DB is empty)
+- `artifacts/api-server/src/app.ts` — Express proxy to FastAPI
+- `artifacts/sequence-plus/src/pages/Dashboard.tsx` — main dashboard UI
+- `lib/api-spec/openapi.yaml` — OpenAPI contract (source of truth)
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- FastAPI runs on port 8001; Express at port 8080 proxies all `/api` requests to it. This keeps the TypeScript monorepo's artifact routing intact while allowing a Python backend.
+- Dashboard API responses are cached in memory by `(pitcher_id, batter_hand, season)`. Cache cleared on `/refresh-dev`.
+- When DuckDB has no data, mock data is returned transparently — the UI shows a "Demo Data" banner.
+- Only narrow columns are stored in DuckDB (15 pitch-level fields + 7 derived). Full Statcast rows are not kept.
+- Previous pitch logic is computed per plate appearance using `shift()` within `game_pk + at_bat_number` groups.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+Sequence+ is a pitch sequencing analytics dashboard for scouts, coaches, and analysts. It shows how a pitcher's pitch mix changes based on count, prior pitch type, prior pitch outcome, and the prior two pitches. All views support batter handedness splits and delta vs baseline.
+
+V1 features: Baseline pitch mix, count matrix, previous pitch matrix, previous two pitch matrix, delta vs baseline, sample sizes, mock data mode.
+
+V2 placeholders: Location, Expected vs Actual, Pitch Tunnels, Sequence Tree.
 
 ## User preferences
 
@@ -38,8 +67,7 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
-
-## Pointers
-
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- Always start FastAPI (`main.py`) before Express proxy — otherwise the proxy returns 502.
+- Never run `load_full_season` automatically; it pulls the entire 2026 season from Statcast and takes ~10-20 minutes.
+- If changing the OpenAPI spec, run `pnpm --filter @workspace/api-spec run codegen` before building the frontend.
+- The `@workspace/db` package (Postgres/Drizzle) is not used — Sequence+ uses DuckDB via Python.

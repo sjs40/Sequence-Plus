@@ -1,15 +1,20 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Sequence+ Baseball Pitch Sequencing Analytics API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: pitchers
+    description: Pitcher operations
+  - name: dashboard
+    description: Dashboard analytics
+  - name: data
+    description: Data management
 paths:
   /healthz:
     get:
@@ -24,6 +29,85 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /pitchers:
+    get:
+      operationId: getPitchers
+      tags: [pitchers]
+      summary: Get available pitchers
+      description: Returns list of pitchers available in the database
+      responses:
+        "200":
+          description: List of pitchers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Pitcher"
+
+  /dashboard:
+    get:
+      operationId: getDashboard
+      tags: [dashboard]
+      summary: Get dashboard data
+      description: Returns full pitch sequencing analytics for the selected pitcher
+      parameters:
+        - name: pitcher_id
+          in: query
+          required: true
+          schema:
+            type: integer
+          description: MLBAM pitcher ID
+        - name: batter_hand
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [L, R, ALL]
+            default: ALL
+          description: Batter handedness filter
+        - name: season
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 2026
+          description: Season year
+      responses:
+        "200":
+          description: Full dashboard data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardData"
+        "404":
+          description: Pitcher not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /refresh-dev:
+    post:
+      operationId: refreshDevData
+      tags: [data]
+      summary: Refresh dev data
+      description: Reloads DEV_PITCHER_IDS and rebuilds the database (dev mode only)
+      responses:
+        "200":
+          description: Refresh result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefreshResult"
+        "403":
+          description: Not in dev mode
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +115,144 @@ components:
       properties:
         status:
           type: string
+        data_mode:
+          type: ["string", "null"]
+        has_data:
+          type: boolean
+        pitcher_count:
+          type: integer
       required:
         - status
+        - has_data
+        - pitcher_count
 
+    Pitcher:
+      type: object
+      properties:
+        pitcher_id:
+          type: integer
+        name:
+          type: string
+      required:
+        - pitcher_id
+        - name
+
+    PitchMixEntry:
+      type: object
+      properties:
+        pitch_type:
+          type: string
+        pitch_name:
+          type: string
+        pct:
+          type: number
+        n:
+          type: integer
+        delta_vs_baseline:
+          type: ["number", "null"]
+      required:
+        - pitch_type
+        - pitch_name
+        - pct
+        - n
+
+    MatrixRow:
+      type: object
+      properties:
+        context:
+          type: string
+        n:
+          type: integer
+        pitches:
+          type: array
+          items:
+            $ref: "#/components/schemas/PitchMixEntry"
+      required:
+        - context
+        - n
+        - pitches
+
+    DashboardMeta:
+      type: object
+      properties:
+        last_updated:
+          type: ["string", "null"]
+        total_pitches:
+          type: integer
+        is_mock:
+          type: boolean
+        data_mode:
+          type: string
+      required:
+        - total_pitches
+        - is_mock
+        - data_mode
+
+    DashboardFilters:
+      type: object
+      properties:
+        batter_hand:
+          type: string
+        season:
+          type: integer
+      required:
+        - batter_hand
+        - season
+
+    DashboardData:
+      type: object
+      properties:
+        pitcher:
+          $ref: "#/components/schemas/Pitcher"
+        filters:
+          $ref: "#/components/schemas/DashboardFilters"
+        baseline:
+          type: array
+          items:
+            $ref: "#/components/schemas/PitchMixEntry"
+        count_matrix:
+          type: array
+          items:
+            $ref: "#/components/schemas/MatrixRow"
+        previous_pitch_matrix:
+          type: array
+          items:
+            $ref: "#/components/schemas/MatrixRow"
+        previous_two_pitch_matrix:
+          type: array
+          items:
+            $ref: "#/components/schemas/MatrixRow"
+        meta:
+          $ref: "#/components/schemas/DashboardMeta"
+      required:
+        - pitcher
+        - filters
+        - baseline
+        - count_matrix
+        - previous_pitch_matrix
+        - previous_two_pitch_matrix
+        - meta
+
+    RefreshResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        last_updated:
+          type: ["string", "null"]
+        pitchers_loaded:
+          type: integer
+      required:
+        - success
+        - message
+        - pitchers_loaded
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
