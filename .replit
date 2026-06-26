@@ -20,6 +20,10 @@ author = "agent"
 task = "workflow.run"
 args = "FastAPI Backend"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Sequence+ Preview"
+
 [[workflows.workflow]]
 name = "FastAPI Backend"
 author = "agent"
@@ -31,6 +35,18 @@ waitForPort = 8001
 
 [workflows.workflow.metadata]
 outputType = "console"
+
+[[workflows.workflow]]
+name = "Sequence+ Preview"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "PORT=5173 BASE_PATH=/ pnpm --filter @workspace/sequence-plus run dev"
+waitForPort = 5173
+
+[workflows.workflow.metadata]
+outputType = "webview"
 
 [agent]
 stack = "PNPM_WORKSPACE"

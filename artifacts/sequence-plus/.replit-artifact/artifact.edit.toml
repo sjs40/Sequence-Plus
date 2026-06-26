@@ -1,0 +1,29 @@
+kind = "web"
+  previewPath = "/"
+  title = "Sequence+"
+  version = "1.0.0"
+  id = "artifacts/sequence-plus"
+  router = "path"
+
+  [[integratedSkills]]
+  name = "react-vite"
+  version = "1.0.0"
+
+  [[services]]
+  name = "web"
+  paths = [ "/" ]
+  localPort = 5173
+
+  [services.env]
+  PORT = "5173"
+  BASE_PATH = "/"
+
+  [services.production]
+  build = [ "pnpm", "--filter", "@workspace/sequence-plus", "run", "build" ]
+  publicDir = "artifacts/sequence-plus/dist/public"
+  serve = "static"
+
+  [[services.production.rewrites]]
+  from = "/*"
+  to = "/index.html"
+  
