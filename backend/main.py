@@ -145,13 +145,112 @@ def refresh_dev():
         }
 
 
+def _mock_live_game() -> dict:
+    """Simulated live game: Imanaga vs Judge, count 2-1, top 4th."""
+    return {
+        "game_pk": 0,
+        "status": "Live",
+        "home_team": "Chicago Cubs",
+        "away_team": "New York Yankees",
+        "home_score": 2,
+        "away_score": 1,
+        "inning": 4,
+        "inning_half": "Top",
+        "outs": 1,
+        "balls": 2,
+        "strikes": 1,
+        "on_first": True,
+        "on_second": False,
+        "on_third": False,
+        "pitcher_id": 684007,
+        "pitcher_name": "Shota Imanaga",
+        "batter_name": "Aaron Judge",
+        # Season stats (2026 real-ish)
+        "pitcher_season_era": 2.91,
+        "pitcher_season_ip": 84.1,
+        "pitcher_season_k": 97,
+        "pitcher_season_bb": 22,
+        "pitcher_season_whip": 1.04,
+        # Game stats so far
+        "pitcher_game_pitches": 62,
+        "pitcher_game_k": 4,
+        "pitcher_game_bb": 1,
+        "pitcher_game_h": 4,
+        "pitcher_game_er": 1,
+        # 3 pitches thrown in current at-bat (2 balls + 1 strike = 2-1 count)
+        "current_at_bat_pitches": [
+            {
+                "pitch_type": "FF",
+                "description": "Called Strike",
+                "px": 0.18,
+                "pz": 2.75,
+                "pitch_number": 1,
+            },
+            {
+                "pitch_type": "FS",
+                "description": "Ball",
+                "px": 0.91,
+                "pz": 1.62,
+                "pitch_number": 2,
+            },
+            {
+                "pitch_type": "ST",
+                "description": "Ball",
+                "px": -0.88,
+                "pz": 2.45,
+                "pitch_number": 3,
+            },
+        ],
+    }
+
+
 @app.get("/games/today")
 def games_today():
-    """Return today's MLB games."""
+    """Return today's MLB games, with a pinned test game at the top."""
+    test_game = {
+        "game_pk": "test",
+        "status": "live",
+        "home_team": "Chicago Cubs",
+        "home_abbr": "CHC",
+        "away_team": "New York Yankees",
+        "away_abbr": "NYY",
+        "home_score": 2,
+        "away_score": 1,
+        "inning": 4,
+        "inning_half": "Top",
+        "outs": 1,
+        "start_time": None,
+        "current_pitcher_name": "Shota Imanaga",
+        "current_pitcher_id": 684007,
+    }
     try:
-        return get_today_games()
-    except Exception as e:
-        raise HTTPException(status_code=502, detail=f"MLB API error: {str(e)}")
+        real_games = get_today_games()
+    except Exception:
+        real_games = []
+    return [test_game] + real_games
+
+
+@app.get("/games/test/live")
+def game_test_live():
+    """Return simulated live game data for UI testing."""
+    return _mock_live_game()
+
+
+@app.get("/games/test/predictions")
+def game_test_predictions(
+    pitcher_id: int = Query(default=684007),
+    count: str = Query(default="2-1"),
+    prev_pitch: str = Query(default=None),
+    prev2_pitch: str = Query(default=None),
+):
+    """Return predictions for the test game (delegates to real prediction logic)."""
+    return game_predictions(
+        game_pk=0,
+        pitcher_id=pitcher_id,
+        count=count,
+        prev_pitch=prev_pitch,
+        prev2_pitch=prev2_pitch,
+    )
 
 
 @app.get("/games/{game_pk}/live")

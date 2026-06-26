@@ -65,9 +65,10 @@ function ordinal(n: number): string {
 export default function LiveGame() {
   const params = useParams<{ gamePk: string }>();
   const [, navigate] = useLocation();
-  const gamePk = parseInt(params.gamePk ?? "0");
+  const gamePk = params.gamePk ?? "";
 
-  const { data: game, isLoading, refetch: refetchGame } = useGetGameLive(gamePk);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: game, isLoading, refetch: refetchGame } = useGetGameLive(gamePk as any);
 
   const pitcherId = game?.pitcher_id ?? 0;
   const count = game ? `${game.balls}-${game.strikes}` : "0-0";
@@ -100,7 +101,7 @@ export default function LiveGame() {
     isLoading: isLoadingPredictions,
     refetch: refetchPredictions,
   } = useGetGamePredictions(
-    gamePk,
+    gamePk as any,
     {
       pitcher_id: pitcherId,
       count,
