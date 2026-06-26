@@ -11,6 +11,7 @@ from db import init_db, has_data, get_pitcher_count, get_last_updated, set_last_
 from player_lookup import get_pitchers as _get_pitchers
 from aggregations import get_baseline, get_count_matrix, get_previous_pitch_matrix, get_previous_two_pitch_matrix
 from mock_data import MOCK_PITCHERS, get_mock_dashboard
+from mlb_api import get_today_games, get_live_game
 
 DATA_MODE = os.environ.get("DATA_MODE", "dev").lower()
 
@@ -142,6 +143,81 @@ def refresh_dev():
             "last_updated": None,
             "pitchers_loaded": 0,
         }
+
+
+@app.get("/games/today")
+def games_today():
+    """Return today's MLB games."""
+    try:
+        return get_today_games()
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"MLB API error: {str(e)}")
+
+
+@app.get("/games/{game_pk}/live")
+def game_live(game_pk: int):
+    """Return live game state for a given game."""
+    try:
+        return get_live_game(game_pk)
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"MLB API error: {str(e)}")
+
+
+@app.get("/games/{game_pk}/predictions")
+def game_predictions(
+    game_pk: int,
+    pitcher_id: int = Query(...),
+    count: str = Query(default=None),
+    prev_pitch: str = Query(default=None),
+    prev2_pitch: str = Query(default=None),
+):
+    """Return pitch predictions for three models based on current game state."""
+    if not has_data():
+        return {"count_model": [], "prev_pitch_model": [], "prev2_pitch_model": []}
+
+    try:
+        baseline = get_baseline(pitcher_id, "ALL", 2026)
+        if not baseline:
+            return {"count_model": [], "prev_pitch_model": [], "prev2_pitch_model": []}
+
+        def _to_predictions(matrix_rows: list[dict], context_key: str) -> list[dict]:
+            for row in matrix_rows:
+                if row["context"] == context_key:
+                    return [
+                        {
+                            "pitch_type": p["pitch_type"],
+                            "pitch_name": p["pitch_name"],
+                            "pct": p["pct"],
+                        }
+                        for p in row["pitches"]
+                    ]
+            return []
+
+        count_model: list[dict] = []
+        if count:
+            matrix = get_count_matrix(pitcher_id, "ALL", 2026, baseline)
+            count_model = _to_predictions(matrix, count)
+
+        prev_pitch_model: list[dict] = []
+        if prev_pitch:
+            matrix = get_previous_pitch_matrix(pitcher_id, "ALL", 2026, baseline)
+            prev_pitch_model = _to_predictions(matrix, prev_pitch)
+        else:
+            matrix = get_previous_pitch_matrix(pitcher_id, "ALL", 2026, baseline)
+            prev_pitch_model = _to_predictions(matrix, "First Pitch")
+
+        prev2_pitch_model: list[dict] = []
+        if prev2_pitch:
+            matrix = get_previous_two_pitch_matrix(pitcher_id, "ALL", 2026, baseline)
+            prev2_pitch_model = _to_predictions(matrix, prev2_pitch)
+
+        return {
+            "count_model": count_model,
+            "prev_pitch_model": prev_pitch_model,
+            "prev2_pitch_model": prev2_pitch_model,
+        }
+    except Exception as e:
+        return {"count_model": [], "prev_pitch_model": [], "prev2_pitch_model": []}
 
 
 if __name__ == "__main__":

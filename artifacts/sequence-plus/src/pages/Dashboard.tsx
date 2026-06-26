@@ -64,7 +64,7 @@ export default function Dashboard() {
       batter_hand: batterHand,
       season: 2026
     },
-    { query: { enabled: !!selectedPitcher } }
+    { query: { enabled: !!selectedPitcher } as any }
   );
 
   const refreshMutation = useRefreshDevData({
@@ -72,66 +72,14 @@ export default function Dashboard() {
       onSuccess: (res) => {
         toast({ title: "Data Refreshed", description: res.message });
       },
-      onError: (err) => {
-        toast({ title: "Refresh Failed", description: err.error, variant: "destructive" });
+      onError: (err: any) => {
+        toast({ title: "Refresh Failed", description: err?.error ?? "Unknown error", variant: "destructive" });
       }
     }
   });
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col md:flex-row font-sans selection:bg-primary selection:text-primary-foreground dark">
-      {/* Sidebar */}
-      <aside className="w-64 bg-sidebar border-r border-sidebar-border hidden md:flex flex-col sticky top-0 h-screen">
-        <div className="p-4 border-b border-sidebar-border">
-          <div className="font-mono text-sm tracking-widest text-sidebar-foreground font-bold flex items-center gap-2">
-            <div className="w-2 h-2 rounded-sm bg-primary"></div>
-            SEQUENCE+
-          </div>
-        </div>
-        <nav className="flex-1 p-2 space-y-1 overflow-y-auto">
-          <div className="px-2 py-1 text-xs font-semibold text-sidebar-foreground/50 uppercase tracking-wider mb-2 mt-4">Analysis</div>
-          {[
-            { id: "dashboard", label: "Dashboard", active: true },
-            { id: "pitch-mix", label: "Pitch Mix", active: false },
-            { id: "counts", label: "Counts", active: false },
-            { id: "prior-1", label: "Prior Pitch", active: false },
-            { id: "prior-2", label: "Prior 2 Pitches", active: false },
-          ].map(item => (
-            <button
-              key={item.id}
-              className={cn(
-                "w-full text-left px-3 py-2 rounded-md text-sm font-medium transition-colors",
-                item.active 
-                  ? "bg-sidebar-accent text-sidebar-accent-foreground" 
-                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
-          
-          <div className="px-2 py-1 text-xs font-semibold text-sidebar-foreground/50 uppercase tracking-wider mb-2 mt-6 border-t border-sidebar-border pt-6">Advanced</div>
-          {[
-            { id: "location", label: "Location" },
-            { id: "tunnels", label: "Pitch Tunnels" },
-            { id: "tree", label: "Sequence Tree" },
-          ].map(item => (
-            <div
-              key={item.id}
-              className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium text-sidebar-foreground/40 opacity-70 cursor-not-allowed"
-            >
-              {item.label}
-              <Badge variant="outline" className="text-[10px] h-4 px-1 py-0 font-normal opacity-70 text-sidebar-foreground/50 border-sidebar-border">Coming Soon</Badge>
-            </div>
-          ))}
-        </nav>
-        <div className="p-4 border-t border-sidebar-border">
-          <div className="text-xs text-sidebar-foreground/50 font-mono">v0.1.0-beta</div>
-        </div>
-      </aside>
-
-      {/* Main Content */}
-      <main className="flex-1 flex flex-col min-w-0">
+    <main className="flex-1 flex flex-col min-w-0">
         {/* Top Control Bar */}
         <header className="sticky top-0 z-10 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border p-4 flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
           <div className="flex items-center gap-4 flex-wrap">
@@ -490,6 +438,5 @@ export default function Dashboard() {
           ) : null}
         </div>
       </main>
-    </div>
   );
 }

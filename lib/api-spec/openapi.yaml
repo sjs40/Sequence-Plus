@@ -15,6 +15,8 @@ tags:
     description: Dashboard analytics
   - name: data
     description: Data management
+  - name: games
+    description: Live game tracking
 paths:
   /healthz:
     get:
@@ -107,6 +109,94 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+
+  /games/today:
+    get:
+      operationId: getGamesToday
+      tags: [games]
+      summary: Get today's MLB games
+      description: Returns a list of today's MLB games with status, scores, and current game state
+      responses:
+        "200":
+          description: List of today's games
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GameSummary"
+
+  /games/{game_pk}/live:
+    get:
+      operationId: getGameLive
+      tags: [games]
+      summary: Get live game state
+      description: Returns current live game state including pitcher, batter, count, base runners, and current at-bat pitches
+      parameters:
+        - name: game_pk
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: MLB game primary key
+      responses:
+        "200":
+          description: Live game state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveGameState"
+        "404":
+          description: Game not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /games/{game_pk}/predictions:
+    get:
+      operationId: getGamePredictions
+      tags: [games]
+      summary: Get pitch predictions for live game
+      description: Returns pitch type predictions from three models based on current game state
+      parameters:
+        - name: game_pk
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: MLB game primary key
+        - name: pitcher_id
+          in: query
+          required: true
+          schema:
+            type: integer
+          description: MLBAM pitcher ID
+        - name: count
+          in: query
+          required: false
+          schema:
+            type: string
+          description: "Current count (e.g. '1-2')"
+        - name: prev_pitch
+          in: query
+          required: false
+          schema:
+            type: string
+          description: "Previous pitch key (e.g. 'FF|Called Strike')"
+        - name: prev2_pitch
+          in: query
+          required: false
+          schema:
+            type: string
+          description: "Previous two pitch key (e.g. 'FF|Called Strike -> SI|Ball')"
+      responses:
+        "200":
+          description: Pitch predictions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GamePredictions"
 
 components:
   schemas:
@@ -256,3 +346,171 @@ components:
           type: string
       required:
         - error
+
+    GameSummary:
+      type: object
+      properties:
+        game_pk:
+          type: integer
+        status:
+          type: string
+          enum: [live, final, upcoming]
+        home_team:
+          type: string
+        home_abbr:
+          type: string
+        away_team:
+          type: string
+        away_abbr:
+          type: string
+        home_score:
+          type: ["integer", "null"]
+        away_score:
+          type: ["integer", "null"]
+        inning:
+          type: ["integer", "null"]
+        inning_half:
+          type: ["string", "null"]
+        outs:
+          type: ["integer", "null"]
+        start_time:
+          type: ["string", "null"]
+        current_pitcher_name:
+          type: ["string", "null"]
+        current_pitcher_id:
+          type: ["integer", "null"]
+      required:
+        - game_pk
+        - status
+        - home_team
+        - home_abbr
+        - away_team
+        - away_abbr
+
+    LivePitch:
+      type: object
+      properties:
+        pitch_type:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        px:
+          type: ["number", "null"]
+        pz:
+          type: ["number", "null"]
+        pitch_number:
+          type: integer
+      required:
+        - pitch_number
+
+    LiveGameState:
+      type: object
+      properties:
+        game_pk:
+          type: integer
+        status:
+          type: string
+        home_team:
+          type: string
+        away_team:
+          type: string
+        home_score:
+          type: integer
+        away_score:
+          type: integer
+        inning:
+          type: integer
+        inning_half:
+          type: string
+        outs:
+          type: integer
+        balls:
+          type: integer
+        strikes:
+          type: integer
+        on_first:
+          type: boolean
+        on_second:
+          type: boolean
+        on_third:
+          type: boolean
+        pitcher_id:
+          type: ["integer", "null"]
+        pitcher_name:
+          type: ["string", "null"]
+        batter_name:
+          type: ["string", "null"]
+        pitcher_season_era:
+          type: ["number", "null"]
+        pitcher_season_ip:
+          type: ["number", "null"]
+        pitcher_season_k:
+          type: ["integer", "null"]
+        pitcher_season_bb:
+          type: ["integer", "null"]
+        pitcher_season_whip:
+          type: ["number", "null"]
+        pitcher_game_pitches:
+          type: ["integer", "null"]
+        pitcher_game_k:
+          type: ["integer", "null"]
+        pitcher_game_bb:
+          type: ["integer", "null"]
+        pitcher_game_h:
+          type: ["integer", "null"]
+        pitcher_game_er:
+          type: ["integer", "null"]
+        current_at_bat_pitches:
+          type: array
+          items:
+            $ref: "#/components/schemas/LivePitch"
+      required:
+        - game_pk
+        - status
+        - home_team
+        - away_team
+        - home_score
+        - away_score
+        - inning
+        - inning_half
+        - outs
+        - balls
+        - strikes
+        - on_first
+        - on_second
+        - on_third
+        - current_at_bat_pitches
+
+    PredictionEntry:
+      type: object
+      properties:
+        pitch_type:
+          type: string
+        pitch_name:
+          type: string
+        pct:
+          type: number
+      required:
+        - pitch_type
+        - pitch_name
+        - pct
+
+    GamePredictions:
+      type: object
+      properties:
+        count_model:
+          type: array
+          items:
+            $ref: "#/components/schemas/PredictionEntry"
+        prev_pitch_model:
+          type: array
+          items:
+            $ref: "#/components/schemas/PredictionEntry"
+        prev2_pitch_model:
+          type: array
+          items:
+            $ref: "#/components/schemas/PredictionEntry"
+      required:
+        - count_model
+        - prev_pitch_model
+        - prev2_pitch_model

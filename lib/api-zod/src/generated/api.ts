@@ -114,3 +114,106 @@ export const RefreshDevDataResponse = zod.object({
 })
 
 
+/**
+ * Returns a list of today's MLB games with status, scores, and current game state
+ * @summary Get today's MLB games
+ */
+export const GetGamesTodayResponseItem = zod.object({
+  "game_pk": zod.number(),
+  "status": zod.enum(['live', 'final', 'upcoming']),
+  "home_team": zod.string(),
+  "home_abbr": zod.string(),
+  "away_team": zod.string(),
+  "away_abbr": zod.string(),
+  "home_score": zod.number().nullish(),
+  "away_score": zod.number().nullish(),
+  "inning": zod.number().nullish(),
+  "inning_half": zod.string().nullish(),
+  "outs": zod.number().nullish(),
+  "start_time": zod.string().nullish(),
+  "current_pitcher_name": zod.string().nullish(),
+  "current_pitcher_id": zod.number().nullish()
+})
+export const GetGamesTodayResponse = zod.array(GetGamesTodayResponseItem)
+
+
+/**
+ * Returns current live game state including pitcher, batter, count, base runners, and current at-bat pitches
+ * @summary Get live game state
+ */
+export const GetGameLiveParams = zod.object({
+  "game_pk": zod.coerce.number().describe('MLB game primary key')
+})
+
+export const GetGameLiveResponse = zod.object({
+  "game_pk": zod.number(),
+  "status": zod.string(),
+  "home_team": zod.string(),
+  "away_team": zod.string(),
+  "home_score": zod.number(),
+  "away_score": zod.number(),
+  "inning": zod.number(),
+  "inning_half": zod.string(),
+  "outs": zod.number(),
+  "balls": zod.number(),
+  "strikes": zod.number(),
+  "on_first": zod.boolean(),
+  "on_second": zod.boolean(),
+  "on_third": zod.boolean(),
+  "pitcher_id": zod.number().nullish(),
+  "pitcher_name": zod.string().nullish(),
+  "batter_name": zod.string().nullish(),
+  "pitcher_season_era": zod.number().nullish(),
+  "pitcher_season_ip": zod.number().nullish(),
+  "pitcher_season_k": zod.number().nullish(),
+  "pitcher_season_bb": zod.number().nullish(),
+  "pitcher_season_whip": zod.number().nullish(),
+  "pitcher_game_pitches": zod.number().nullish(),
+  "pitcher_game_k": zod.number().nullish(),
+  "pitcher_game_bb": zod.number().nullish(),
+  "pitcher_game_h": zod.number().nullish(),
+  "pitcher_game_er": zod.number().nullish(),
+  "current_at_bat_pitches": zod.array(zod.object({
+  "pitch_type": zod.string().nullish(),
+  "description": zod.string().nullish(),
+  "px": zod.number().nullish(),
+  "pz": zod.number().nullish(),
+  "pitch_number": zod.number()
+}))
+})
+
+
+/**
+ * Returns pitch type predictions from three models based on current game state
+ * @summary Get pitch predictions for live game
+ */
+export const GetGamePredictionsParams = zod.object({
+  "game_pk": zod.coerce.number().describe('MLB game primary key')
+})
+
+export const GetGamePredictionsQueryParams = zod.object({
+  "pitcher_id": zod.coerce.number().describe('MLBAM pitcher ID'),
+  "count": zod.coerce.string().optional().describe('Current count (e.g. \'1-2\')'),
+  "prev_pitch": zod.coerce.string().optional().describe('Previous pitch key (e.g. \'FF|Called Strike\')'),
+  "prev2_pitch": zod.coerce.string().optional().describe('Previous two pitch key (e.g. \'FF|Called Strike -> SI|Ball\')')
+})
+
+export const GetGamePredictionsResponse = zod.object({
+  "count_model": zod.array(zod.object({
+  "pitch_type": zod.string(),
+  "pitch_name": zod.string(),
+  "pct": zod.number()
+})),
+  "prev_pitch_model": zod.array(zod.object({
+  "pitch_type": zod.string(),
+  "pitch_name": zod.string(),
+  "pct": zod.number()
+})),
+  "prev2_pitch_model": zod.array(zod.object({
+  "pitch_type": zod.string(),
+  "pitch_name": zod.string(),
+  "pct": zod.number()
+}))
+})
+
+

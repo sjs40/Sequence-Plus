@@ -68,6 +68,108 @@ export interface ErrorResponse {
   error: string;
 }
 
+export type GameSummaryStatus = typeof GameSummaryStatus[keyof typeof GameSummaryStatus];
+
+
+export const GameSummaryStatus = {
+  live: 'live',
+  final: 'final',
+  upcoming: 'upcoming',
+} as const;
+
+export interface GameSummary {
+  game_pk: number;
+  status: GameSummaryStatus;
+  home_team: string;
+  home_abbr: string;
+  away_team: string;
+  away_abbr: string;
+  /** @nullable */
+  home_score?: number | null;
+  /** @nullable */
+  away_score?: number | null;
+  /** @nullable */
+  inning?: number | null;
+  /** @nullable */
+  inning_half?: string | null;
+  /** @nullable */
+  outs?: number | null;
+  /** @nullable */
+  start_time?: string | null;
+  /** @nullable */
+  current_pitcher_name?: string | null;
+  /** @nullable */
+  current_pitcher_id?: number | null;
+}
+
+export interface LivePitch {
+  /** @nullable */
+  pitch_type?: string | null;
+  /** @nullable */
+  description?: string | null;
+  /** @nullable */
+  px?: number | null;
+  /** @nullable */
+  pz?: number | null;
+  pitch_number: number;
+}
+
+export interface LiveGameState {
+  game_pk: number;
+  status: string;
+  home_team: string;
+  away_team: string;
+  home_score: number;
+  away_score: number;
+  inning: number;
+  inning_half: string;
+  outs: number;
+  balls: number;
+  strikes: number;
+  on_first: boolean;
+  on_second: boolean;
+  on_third: boolean;
+  /** @nullable */
+  pitcher_id?: number | null;
+  /** @nullable */
+  pitcher_name?: string | null;
+  /** @nullable */
+  batter_name?: string | null;
+  /** @nullable */
+  pitcher_season_era?: number | null;
+  /** @nullable */
+  pitcher_season_ip?: number | null;
+  /** @nullable */
+  pitcher_season_k?: number | null;
+  /** @nullable */
+  pitcher_season_bb?: number | null;
+  /** @nullable */
+  pitcher_season_whip?: number | null;
+  /** @nullable */
+  pitcher_game_pitches?: number | null;
+  /** @nullable */
+  pitcher_game_k?: number | null;
+  /** @nullable */
+  pitcher_game_bb?: number | null;
+  /** @nullable */
+  pitcher_game_h?: number | null;
+  /** @nullable */
+  pitcher_game_er?: number | null;
+  current_at_bat_pitches: LivePitch[];
+}
+
+export interface PredictionEntry {
+  pitch_type: string;
+  pitch_name: string;
+  pct: number;
+}
+
+export interface GamePredictions {
+  count_model: PredictionEntry[];
+  prev_pitch_model: PredictionEntry[];
+  prev2_pitch_model: PredictionEntry[];
+}
+
 export type GetDashboardParams = {
 /**
  * MLBAM pitcher ID
@@ -91,4 +193,23 @@ export const GetDashboardBatterHand = {
   R: 'R',
   ALL: 'ALL',
 } as const;
+
+export type GetGamePredictionsParams = {
+/**
+ * MLBAM pitcher ID
+ */
+pitcher_id: number;
+/**
+ * Current count (e.g. '1-2')
+ */
+count?: string;
+/**
+ * Previous pitch key (e.g. 'FF|Called Strike')
+ */
+prev_pitch?: string;
+/**
+ * Previous two pitch key (e.g. 'FF|Called Strike -> SI|Ball')
+ */
+prev2_pitch?: string;
+};
 

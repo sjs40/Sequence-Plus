@@ -22,8 +22,12 @@ import type {
 import type {
   DashboardData,
   ErrorResponse,
+  GamePredictions,
+  GameSummary,
   GetDashboardParams,
+  GetGamePredictionsParams,
   HealthStatus,
+  LiveGameState,
   Pitcher,
   RefreshResult
 } from './api.schemas';
@@ -366,4 +370,250 @@ export const useRefreshDevData = <TError = ErrorType<ErrorResponse>,
       > => {
       return useMutation(getRefreshDevDataMutationOptions(options));
     }
+
+export const getGetGamesTodayUrl = () => {
+
+
+
+
+  return `/api/games/today`
+}
+
+/**
+ * Returns a list of today's MLB games with status, scores, and current game state
+ * @summary Get today's MLB games
+ */
+export const getGamesToday = async ( options?: RequestInit): Promise<GameSummary[]> => {
+
+  return customFetch<GameSummary[]>(getGetGamesTodayUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGamesTodayQueryKey = () => {
+    return [
+    `/api/games/today`
+    ] as const;
+    }
+
+
+export const getGetGamesTodayQueryOptions = <TData = Awaited<ReturnType<typeof getGamesToday>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGamesToday>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGamesTodayQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGamesToday>>> = ({ signal }) => getGamesToday({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGamesToday>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetGamesTodayQueryResult = NonNullable<Awaited<ReturnType<typeof getGamesToday>>>
+export type GetGamesTodayQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get today's MLB games
+ */
+
+export function useGetGamesToday<TData = Awaited<ReturnType<typeof getGamesToday>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGamesToday>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetGamesTodayQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetGameLiveUrl = (gamePk: number,) => {
+
+
+
+
+  return `/api/games/${gamePk}/live`
+}
+
+/**
+ * Returns current live game state including pitcher, batter, count, base runners, and current at-bat pitches
+ * @summary Get live game state
+ */
+export const getGameLive = async (gamePk: number, options?: RequestInit): Promise<LiveGameState> => {
+
+  return customFetch<LiveGameState>(getGetGameLiveUrl(gamePk),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGameLiveQueryKey = (gamePk: number,) => {
+    return [
+    `/api/games/${gamePk}/live`
+    ] as const;
+    }
+
+
+export const getGetGameLiveQueryOptions = <TData = Awaited<ReturnType<typeof getGameLive>>, TError = ErrorType<ErrorResponse>>(gamePk: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGameLive>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGameLiveQueryKey(gamePk);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGameLive>>> = ({ signal }) => getGameLive(gamePk, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: gamePk !== null && gamePk !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGameLive>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetGameLiveQueryResult = NonNullable<Awaited<ReturnType<typeof getGameLive>>>
+export type GetGameLiveQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary Get live game state
+ */
+
+export function useGetGameLive<TData = Awaited<ReturnType<typeof getGameLive>>, TError = ErrorType<ErrorResponse>>(
+ gamePk: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGameLive>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetGameLiveQueryOptions(gamePk,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetGamePredictionsUrl = (gamePk: number,
+    params: GetGamePredictionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/games/${gamePk}/predictions?${stringifiedParams}` : `/api/games/${gamePk}/predictions`
+}
+
+/**
+ * Returns pitch type predictions from three models based on current game state
+ * @summary Get pitch predictions for live game
+ */
+export const getGamePredictions = async (gamePk: number,
+    params: GetGamePredictionsParams, options?: RequestInit): Promise<GamePredictions> => {
+
+  return customFetch<GamePredictions>(getGetGamePredictionsUrl(gamePk,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGamePredictionsQueryKey = (gamePk: number,
+    params?: GetGamePredictionsParams,) => {
+    return [
+    `/api/games/${gamePk}/predictions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetGamePredictionsQueryOptions = <TData = Awaited<ReturnType<typeof getGamePredictions>>, TError = ErrorType<unknown>>(gamePk: number,
+    params: GetGamePredictionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGamePredictions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGamePredictionsQueryKey(gamePk,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGamePredictions>>> = ({ signal }) => getGamePredictions(gamePk,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: gamePk !== null && gamePk !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGamePredictions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetGamePredictionsQueryResult = NonNullable<Awaited<ReturnType<typeof getGamePredictions>>>
+export type GetGamePredictionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get pitch predictions for live game
+ */
+
+export function useGetGamePredictions<TData = Awaited<ReturnType<typeof getGamePredictions>>, TError = ErrorType<unknown>>(
+ gamePk: number,
+    params: GetGamePredictionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getGamePredictions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetGamePredictionsQueryOptions(gamePk,params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
