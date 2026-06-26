@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useGetPitchers, useGetDashboard, useRefreshDevData } from "@workspace/api-client-react";
-import { Loader2, RefreshCw, AlertTriangle, AlertCircle } from "lucide-react";
+import { Loader2, RefreshCw, AlertTriangle, AlertCircle, ChevronsUpDown, Check } from "lucide-react";
 import { format } from "date-fns";
 
 // Components
@@ -15,6 +15,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 import { useToast } from "@/hooks/use-toast";
 
 // Utils
@@ -38,6 +51,7 @@ const getPitchColor = (pitchType: string) => {
 // Main Dashboard Component
 export default function Dashboard() {
   const [selectedPitcher, setSelectedPitcher] = useState<string>("");
+  const [pitcherOpen, setPitcherOpen] = useState(false);
   const [batterHand, setBatterHand] = useState<"ALL" | "L" | "R">("ALL");
   const [twoPitchLimit, setTwoPitchLimit] = useState<"25" | "50" | "ALL">("25");
   const { toast } = useToast();
@@ -122,18 +136,51 @@ export default function Dashboard() {
         <header className="sticky top-0 z-10 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border p-4 flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
           <div className="flex items-center gap-4 flex-wrap">
             <div className="w-64">
-              <Select value={selectedPitcher} onValueChange={setSelectedPitcher}>
-                <SelectTrigger className="w-full bg-card border-border h-9 font-medium shadow-none">
-                  <SelectValue placeholder={isLoadingPitchers ? "Loading pitchers..." : "Select Pitcher..."} />
-                </SelectTrigger>
-                <SelectContent>
-                  {pitchers.map(p => (
-                    <SelectItem key={p.pitcher_id} value={p.pitcher_id.toString()}>
-                      {p.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Popover open={pitcherOpen} onOpenChange={setPitcherOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={pitcherOpen}
+                    className="w-full justify-between bg-card border-border h-9 font-medium shadow-none px-3"
+                  >
+                    <span className="truncate text-left">
+                      {selectedPitcher
+                        ? pitchers.find(p => p.pitcher_id.toString() === selectedPitcher)?.name
+                        : isLoadingPitchers ? "Loading pitchers..." : "Select Pitcher..."}
+                    </span>
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-64 p-0" align="start">
+                  <Command>
+                    <CommandInput placeholder="Search pitcher..." className="h-9" />
+                    <CommandList className="max-h-72 overflow-y-auto">
+                      <CommandEmpty>No pitcher found.</CommandEmpty>
+                      <CommandGroup>
+                        {pitchers.map(p => (
+                          <CommandItem
+                            key={p.pitcher_id}
+                            value={p.name}
+                            onSelect={() => {
+                              setSelectedPitcher(p.pitcher_id.toString());
+                              setPitcherOpen(false);
+                            }}
+                          >
+                            <Check
+                              className={cn(
+                                "mr-2 h-4 w-4",
+                                selectedPitcher === p.pitcher_id.toString() ? "opacity-100" : "opacity-0"
+                              )}
+                            />
+                            {p.name}
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
             </div>
 
             <div className="flex bg-card border border-border rounded-md p-0.5 h-9">

@@ -3,6 +3,28 @@ from db import get_connection
 
 COUNT_ORDER = ["0-0", "1-0", "0-1", "2-0", "1-1", "0-2", "3-0", "2-1", "1-2", "3-1", "2-2", "3-2"]
 
+PITCH_TYPE_ORDER = ["FF", "SI", "FC", "SL", "CU", "KC", "ST", "SV", "CH", "FS", "EP", "CS", "FO"]
+OUTCOME_ORDER = ["Called Strike", "Swinging Strike", "Foul", "Ball", "In Play", "HBP", "Other"]
+
+
+def _prev_pitch_sort_key(context: str) -> tuple:
+    """Sort key for previous pitch matrix rows.
+
+    Sorts by:
+      1. "First Pitch" always first
+      2. Pitch type in PITCH_TYPE_ORDER (unknown types go last)
+      3. Outcome in OUTCOME_ORDER (unknown outcomes go last)
+    """
+    if context == "First Pitch":
+        return (0, 0, 0)
+    if " | " in context:
+        pitch, outcome = context.split(" | ", 1)
+    else:
+        pitch, outcome = context, ""
+    pt_rank = PITCH_TYPE_ORDER.index(pitch) if pitch in PITCH_TYPE_ORDER else len(PITCH_TYPE_ORDER)
+    oc_rank = OUTCOME_ORDER.index(outcome) if outcome in OUTCOME_ORDER else len(OUTCOME_ORDER)
+    return (1, pt_rank, oc_rank)
+
 
 def _build_stand_filter(batter_hand: str) -> tuple[str, list]:
     """Build SQL WHERE clause fragment for batter handedness."""
@@ -145,21 +167,12 @@ def get_previous_pitch_matrix(pitcher_id: int, batter_hand: str, season: int, ba
             "delta_vs_baseline": delta,
         })
 
-    # Sort: First Pitch first, then by total n desc
-    result = []
-    if "First Pitch" in groups:
-        result.append({
-            "context": "First Pitch",
-            "n": sum(p["n"] for p in groups["First Pitch"]),
-            "pitches": groups["First Pitch"],
-        })
-    for key in sorted([k for k in groups if k != "First Pitch"],
-                      key=lambda k: sum(p["n"] for p in groups[k]), reverse=True):
-        result.append({
-            "context": key,
-            "n": sum(p["n"] for p in groups[key]),
-            "pitches": groups[key],
-        })
+    # Sort: First Pitch first, then by pitch type, then by outcome
+    result = sorted(
+        [{"context": k, "n": sum(p["n"] for p in groups[k]), "pitches": groups[k]}
+         for k in groups],
+        key=lambda r: _prev_pitch_sort_key(r["context"]),
+    )
     return result
 
 
