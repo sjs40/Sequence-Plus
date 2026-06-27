@@ -1,13 +1,24 @@
+import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Radio } from "lucide-react";
+import { useGetGamesToday } from "@workspace/api-client-react";
 
 export default function Sidebar() {
   const [location, navigate] = useLocation();
 
   const isDashboard = location === "/" || location === "";
   const isLive = location.startsWith("/live");
+
+  const { data: games = [], refetch } = useGetGamesToday();
+
+  useEffect(() => {
+    const interval = setInterval(() => refetch(), 30_000);
+    return () => clearInterval(interval);
+  }, [refetch]);
+
+  const liveGames = games.filter((g) => g.status === "live");
 
   return (
     <aside className="w-64 bg-sidebar border-r border-sidebar-border hidden md:flex flex-col sticky top-0 h-screen">
@@ -32,7 +43,41 @@ export default function Sidebar() {
         >
           <Radio className="w-3.5 h-3.5 text-red-500" />
           Live Games
+          {liveGames.length > 0 && (
+            <span className="ml-auto flex items-center gap-1">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+              <span className="text-[10px] font-mono text-red-400 font-bold tabular-nums">
+                {liveGames.length}
+              </span>
+            </span>
+          )}
         </button>
+
+        {liveGames.length > 0 && (
+          <div className="ml-2 space-y-0.5 mt-0.5">
+            {liveGames.map((game) => (
+              <button
+                key={game.game_pk}
+                onClick={() => navigate(`/live/${game.game_pk}`)}
+                className={cn(
+                  "w-full text-left pl-6 pr-3 py-1.5 rounded-md text-xs transition-colors flex items-center justify-between gap-2",
+                  location === `/live/${game.game_pk}`
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                    : "text-sidebar-foreground/60 hover:bg-sidebar-accent/40 hover:text-sidebar-foreground"
+                )}
+              >
+                <span className="font-medium truncate">
+                  {game.away_abbr} · {game.home_abbr}
+                </span>
+                {game.away_score != null && game.home_score != null && (
+                  <span className="font-mono tabular-nums shrink-0">
+                    {game.away_score} – {game.home_score}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="px-2 py-1 text-xs font-semibold text-sidebar-foreground/50 uppercase tracking-wider mb-2 mt-4">
           Analysis
