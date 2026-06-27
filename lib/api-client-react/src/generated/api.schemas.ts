@@ -166,8 +166,11 @@ export interface PredictionEntry {
 
 export interface GamePredictions {
   count_model: PredictionEntry[];
+  count_model_n: number;
   prev_pitch_model: PredictionEntry[];
+  prev_pitch_model_n: number;
   prev2_pitch_model: PredictionEntry[];
+  prev2_pitch_model_n: number;
 }
 
 export type GetDashboardParams = {

@@ -7,18 +7,31 @@ interface PredictionEntry {
   pct: number;
 }
 
-interface PredictionPanelsProps {
-  countModel: PredictionEntry[];
-  prevPitchModel: PredictionEntry[];
-  prev2PitchModel: PredictionEntry[];
-  isLoading?: boolean;
+interface PredictionCardProps {
+  title: string;
+  predictions: PredictionEntry[];
+  n: number;
+  empty?: boolean;
 }
 
-function PredictionCard({ title, predictions }: { title: string; predictions: PredictionEntry[] }) {
+function PredictionCard({ title, predictions, n, empty }: PredictionCardProps) {
   return (
     <Card className="p-4 bg-card border-border flex-1 min-w-0">
-      <div className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase mb-3">{title}</div>
-      {predictions.length === 0 ? (
+      <div className="flex items-baseline justify-between mb-3">
+        <div className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
+          {title}
+        </div>
+        {!empty && n > 0 && (
+          <div className="text-[10px] font-mono text-muted-foreground/60">
+            n={n.toLocaleString()}
+          </div>
+        )}
+      </div>
+      {empty ? (
+        <div className="flex items-center justify-center h-24 text-xs text-muted-foreground/50 text-center leading-relaxed">
+          Waiting for<br />first pitch
+        </div>
+      ) : predictions.length === 0 ? (
         <div className="flex items-center justify-center h-24 text-xs text-muted-foreground/60 text-center">
           No data available
         </div>
@@ -49,10 +62,27 @@ function PredictionCard({ title, predictions }: { title: string; predictions: Pr
   );
 }
 
+interface PredictionPanelsProps {
+  countModel: PredictionEntry[];
+  countModelN: number;
+  prevPitchModel: PredictionEntry[];
+  prevPitchModelN: number;
+  prevPitchEmpty: boolean;
+  prev2PitchModel: PredictionEntry[];
+  prev2PitchModelN: number;
+  prev2PitchEmpty: boolean;
+  isLoading?: boolean;
+}
+
 export default function PredictionPanels({
   countModel,
+  countModelN,
   prevPitchModel,
+  prevPitchModelN,
+  prevPitchEmpty,
   prev2PitchModel,
+  prev2PitchModelN,
+  prev2PitchEmpty,
   isLoading,
 }: PredictionPanelsProps) {
   return (
@@ -74,9 +104,9 @@ export default function PredictionPanels({
           </>
         ) : (
           <>
-            <PredictionCard title="Count Model" predictions={countModel} />
-            <PredictionCard title="Prev Pitch Model" predictions={prevPitchModel} />
-            <PredictionCard title="Prev 2 Pitches Model" predictions={prev2PitchModel} />
+            <PredictionCard title="Count Model" predictions={countModel} n={countModelN} />
+            <PredictionCard title="Prev Pitch Model" predictions={prevPitchModel} n={prevPitchModelN} empty={prevPitchEmpty} />
+            <PredictionCard title="Prev 2 Pitches Model" predictions={prev2PitchModel} n={prev2PitchModelN} empty={prev2PitchEmpty} />
           </>
         )}
       </div>

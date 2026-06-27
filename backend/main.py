@@ -279,41 +279,47 @@ def game_predictions(
         if not baseline:
             return {"count_model": [], "prev_pitch_model": [], "prev2_pitch_model": []}
 
-        def _to_predictions(matrix_rows: list[dict], context_key: str) -> list[dict]:
+        def _to_predictions(matrix_rows: list[dict], context_key: str) -> tuple[list[dict], int]:
             for row in matrix_rows:
                 if row["context"] == context_key:
-                    return [
-                        {
-                            "pitch_type": p["pitch_type"],
-                            "pitch_name": p["pitch_name"],
-                            "pct": p["pct"],
-                        }
-                        for p in row["pitches"]
-                    ]
-            return []
+                    return (
+                        [
+                            {
+                                "pitch_type": p["pitch_type"],
+                                "pitch_name": p["pitch_name"],
+                                "pct": p["pct"],
+                            }
+                            for p in row["pitches"]
+                        ],
+                        int(row.get("n", 0)),
+                    )
+            return [], 0
 
         count_model: list[dict] = []
+        count_model_n: int = 0
         if count:
             matrix = get_count_matrix(pitcher_id, "ALL", 2026, baseline)
-            count_model = _to_predictions(matrix, count)
+            count_model, count_model_n = _to_predictions(matrix, count)
 
         prev_pitch_model: list[dict] = []
+        prev_pitch_model_n: int = 0
         if prev_pitch:
             matrix = get_previous_pitch_matrix(pitcher_id, "ALL", 2026, baseline)
-            prev_pitch_model = _to_predictions(matrix, prev_pitch)
-        else:
-            matrix = get_previous_pitch_matrix(pitcher_id, "ALL", 2026, baseline)
-            prev_pitch_model = _to_predictions(matrix, "First Pitch")
+            prev_pitch_model, prev_pitch_model_n = _to_predictions(matrix, prev_pitch)
 
         prev2_pitch_model: list[dict] = []
+        prev2_pitch_model_n: int = 0
         if prev2_pitch:
             matrix = get_previous_two_pitch_matrix(pitcher_id, "ALL", 2026, baseline)
-            prev2_pitch_model = _to_predictions(matrix, prev2_pitch)
+            prev2_pitch_model, prev2_pitch_model_n = _to_predictions(matrix, prev2_pitch)
 
         return {
             "count_model": count_model,
+            "count_model_n": count_model_n,
             "prev_pitch_model": prev_pitch_model,
+            "prev_pitch_model_n": prev_pitch_model_n,
             "prev2_pitch_model": prev2_pitch_model,
+            "prev2_pitch_model_n": prev2_pitch_model_n,
         }
     except Exception as e:
         return {"count_model": [], "prev_pitch_model": [], "prev2_pitch_model": []}

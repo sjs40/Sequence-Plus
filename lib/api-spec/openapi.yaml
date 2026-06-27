@@ -502,15 +502,24 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PredictionEntry"
+        count_model_n:
+          type: integer
         prev_pitch_model:
           type: array
           items:
             $ref: "#/components/schemas/PredictionEntry"
+        prev_pitch_model_n:
+          type: integer
         prev2_pitch_model:
           type: array
           items:
             $ref: "#/components/schemas/PredictionEntry"
+        prev2_pitch_model_n:
+          type: integer
       required:
         - count_model
+        - count_model_n
         - prev_pitch_model
+        - prev_pitch_model_n
         - prev2_pitch_model
+        - prev2_pitch_model_n

@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useLocation } from "wouter";
 import { useGetGameLive, useGetGamePredictions } from "@workspace/api-client-react";
+import type { LivePitch } from "@workspace/api-client-react";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import BasesDiamond from "@/components/BasesDiamond";
@@ -73,19 +74,38 @@ export default function LiveGame() {
   const pitcherId = game?.pitcher_id ?? 0;
   const count = game ? `${game.balls}-${game.strikes}` : "0-0";
 
-  const prevPitch = (() => {
+  // Linger: keep last at-bat pitches visible for 7s after at-bat resets
+  const [displayedPitches, setDisplayedPitches] = useState<LivePitch[]>([]);
+  const lingerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
     const pitches = game?.current_at_bat_pitches ?? [];
-    if (pitches.length === 0) return undefined;
-    const last = pitches[pitches.length - 1];
+    if (pitches.length > 0) {
+      if (lingerTimer.current) clearTimeout(lingerTimer.current);
+      setDisplayedPitches(pitches);
+    } else if (displayedPitches.length > 0) {
+      lingerTimer.current = setTimeout(() => setDisplayedPitches([]), 7000);
+    }
+    return () => {
+      if (lingerTimer.current) clearTimeout(lingerTimer.current);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game?.current_at_bat_pitches]);
+
+  // Predictions use real current at-bat pitches (not lingered display)
+  const currentPitches = game?.current_at_bat_pitches ?? [];
+
+  const prevPitch = (() => {
+    if (currentPitches.length === 0) return undefined;
+    const last = currentPitches[currentPitches.length - 1];
     if (!last.pitch_type || !last.description) return undefined;
     return `${last.pitch_type} | ${last.description}`;
   })();
 
   const prev2Pitch = (() => {
-    const pitches = game?.current_at_bat_pitches ?? [];
-    if (pitches.length < 2) return undefined;
-    const olderPitch = pitches[pitches.length - 2];
-    const newerPitch = pitches[pitches.length - 1];
+    if (currentPitches.length < 2) return undefined;
+    const olderPitch = currentPitches[currentPitches.length - 2];
+    const newerPitch = currentPitches[currentPitches.length - 1];
     if (
       !olderPitch.pitch_type ||
       !olderPitch.description ||
@@ -279,15 +299,15 @@ export default function LiveGame() {
               Current At-Bat
             </div>
             <div className="flex flex-col sm:flex-row gap-6 items-start">
-              <StrikeZone pitches={game.current_at_bat_pitches} />
+              <StrikeZone pitches={displayedPitches} />
               <div className="flex-1 min-w-0">
-                {game.current_at_bat_pitches.length === 0 ? (
+                {displayedPitches.length === 0 ? (
                   <p className="text-xs text-muted-foreground/60 pt-4">
                     No pitches yet in this at-bat
                   </p>
                 ) : (
                   <div className="space-y-1.5">
-                    {game.current_at_bat_pitches.map((p, idx) => (
+                    {displayedPitches.map((p, idx) => (
                       <div key={idx} className="flex items-center gap-3 text-xs font-mono">
                         <span className="text-muted-foreground w-4">{p.pitch_number}.</span>
                         <span className="font-bold w-8">{p.pitch_type ?? "?"}</span>
@@ -304,8 +324,13 @@ export default function LiveGame() {
 
           <PredictionPanels
             countModel={predictions?.count_model ?? []}
+            countModelN={predictions?.count_model_n ?? 0}
             prevPitchModel={predictions?.prev_pitch_model ?? []}
+            prevPitchModelN={predictions?.prev_pitch_model_n ?? 0}
+            prevPitchEmpty={currentPitches.length === 0}
             prev2PitchModel={predictions?.prev2_pitch_model ?? []}
+            prev2PitchModelN={predictions?.prev2_pitch_model_n ?? 0}
+            prev2PitchEmpty={currentPitches.length < 2}
             isLoading={isLoadingPredictions}
           />
         </>
