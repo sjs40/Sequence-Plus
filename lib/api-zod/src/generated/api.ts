@@ -163,6 +163,7 @@ export const GetGameLiveResponse = zod.object({
   "pitcher_id": zod.number().nullish(),
   "pitcher_name": zod.string().nullish(),
   "batter_name": zod.string().nullish(),
+  "batter_stand": zod.string().nullish().describe('Batter batting hand: L or R'),
   "pitcher_season_era": zod.number().nullish(),
   "pitcher_season_ip": zod.number().nullish(),
   "pitcher_season_k": zod.number().nullish(),
@@ -195,7 +196,8 @@ export const GetGamePredictionsQueryParams = zod.object({
   "pitcher_id": zod.coerce.number().describe('MLBAM pitcher ID'),
   "count": zod.coerce.string().optional().describe('Current count (e.g. \'1-2\')'),
   "prev_pitch": zod.coerce.string().optional().describe('Previous pitch key (e.g. \'FF|Called Strike\')'),
-  "prev2_pitch": zod.coerce.string().optional().describe('Previous two pitch key (e.g. \'FF|Called Strike -> SI|Ball\')')
+  "prev2_pitch": zod.coerce.string().optional().describe('Previous two pitch key (e.g. \'FF|Called Strike -> SI|Ball\')'),
+  "batter_hand": zod.enum(['L', 'R']).optional().describe('Batter handedness (L or R) from the live feed')
 })
 
 export const GetGamePredictionsResponse = zod.object({

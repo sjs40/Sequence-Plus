@@ -135,6 +135,11 @@ export interface LiveGameState {
   pitcher_name?: string | null;
   /** @nullable */
   batter_name?: string | null;
+  /**
+     * Batter batting hand: L or R
+     * @nullable
+     */
+  batter_stand?: string | null;
   /** @nullable */
   pitcher_season_era?: number | null;
   /** @nullable */
@@ -214,5 +219,17 @@ prev_pitch?: string;
  * Previous two pitch key (e.g. 'FF|Called Strike -> SI|Ball')
  */
 prev2_pitch?: string;
+/**
+ * Batter handedness (L or R) from the live feed
+ */
+batter_hand?: GetGamePredictionsBatterHand;
 };
+
+export type GetGamePredictionsBatterHand = typeof GetGamePredictionsBatterHand[keyof typeof GetGamePredictionsBatterHand];
+
+
+export const GetGamePredictionsBatterHand = {
+  L: 'L',
+  R: 'R',
+} as const;
 

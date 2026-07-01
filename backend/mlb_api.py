@@ -105,11 +105,19 @@ def get_live_game(game_pk: int) -> dict:
     pitcher_name = pitcher_info.get("fullName")
 
     batter_info = offense.get("batter", {})
+    batter_id = batter_info.get("id")
     batter_name = batter_info.get("fullName")
 
     plays = live_data.get("plays", {})
     current_play = plays.get("currentPlay", {})
     play_events = current_play.get("playEvents", [])
+
+    # Batter handedness: from matchup.batSide (most reliable for current AB)
+    batter_stand = current_play.get("matchup", {}).get("batSide", {}).get("code")
+    if not batter_stand and batter_id:
+        players = game_data.get("players", {})
+        player = players.get(f"ID{batter_id}", {})
+        batter_stand = player.get("batSide", {}).get("code")
 
     current_at_bat_pitches = []
     for event in play_events:
@@ -147,6 +155,7 @@ def get_live_game(game_pk: int) -> dict:
         "pitcher_id": pitcher_id,
         "pitcher_name": pitcher_name,
         "batter_name": batter_name,
+        "batter_stand": batter_stand,
         "pitcher_season_era": pitcher_season_stats.get("era"),
         "pitcher_season_ip": pitcher_season_stats.get("ip"),
         "pitcher_season_k": pitcher_season_stats.get("k"),

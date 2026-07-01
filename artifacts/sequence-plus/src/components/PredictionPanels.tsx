@@ -72,6 +72,7 @@ interface PredictionPanelsProps {
   prev2PitchModelN: number;
   prev2PitchEmpty: boolean;
   isLoading?: boolean;
+  batterHand?: "L" | "R";
 }
 
 export default function PredictionPanels({
@@ -84,10 +85,20 @@ export default function PredictionPanels({
   prev2PitchModelN,
   prev2PitchEmpty,
   isLoading,
+  batterHand,
 }: PredictionPanelsProps) {
+  const handLabel = batterHand === "L" ? "vs LHB" : batterHand === "R" ? "vs RHB" : null;
+
   return (
     <div className="space-y-2">
-      <div className="text-xs font-bold tracking-wider text-muted-foreground uppercase">Pitch Predictions</div>
+      <div className="flex items-center gap-2">
+        <div className="text-xs font-bold tracking-wider text-muted-foreground uppercase">Pitch Predictions</div>
+        {handLabel && (
+          <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
+            {handLabel}
+          </span>
+        )}
+      </div>
       <div className="flex gap-3 flex-col sm:flex-row">
         {isLoading ? (
           <>

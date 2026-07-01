@@ -190,6 +190,13 @@ paths:
           schema:
             type: string
           description: "Previous two pitch key (e.g. 'FF|Called Strike -> SI|Ball')"
+        - name: batter_hand
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [L, R]
+          description: "Batter handedness (L or R) from the live feed"
       responses:
         "200":
           description: Pitch predictions
@@ -440,6 +447,9 @@ components:
           type: ["string", "null"]
         batter_name:
           type: ["string", "null"]
+        batter_stand:
+          type: ["string", "null"]
+          description: "Batter batting hand: L or R"
         pitcher_season_era:
           type: ["number", "null"]
         pitcher_season_ip:

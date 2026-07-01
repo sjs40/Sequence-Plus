@@ -165,6 +165,7 @@ def _mock_live_game() -> dict:
         "pitcher_id": 684007,
         "pitcher_name": "Shota Imanaga",
         "batter_name": "Aaron Judge",
+        "batter_stand": "R",
         # Season stats (2026 real-ish)
         "pitcher_season_era": 2.91,
         "pitcher_season_ip": 84.1,
@@ -242,6 +243,7 @@ def game_test_predictions(
     count: str = Query(default="2-1"),
     prev_pitch: str = Query(default=None),
     prev2_pitch: str = Query(default=None),
+    batter_hand: str = Query(default=None),
 ):
     """Return predictions for the test game (delegates to real prediction logic)."""
     return game_predictions(
@@ -250,6 +252,7 @@ def game_test_predictions(
         count=count,
         prev_pitch=prev_pitch,
         prev2_pitch=prev2_pitch,
+        batter_hand=batter_hand,
     )
 
 
@@ -269,13 +272,21 @@ def game_predictions(
     count: str = Query(default=None),
     prev_pitch: str = Query(default=None),
     prev2_pitch: str = Query(default=None),
+    batter_hand: str = Query(default=None),
 ):
     """Return pitch predictions for three models based on current game state."""
     if not has_data():
         return {"count_model": [], "prev_pitch_model": [], "prev2_pitch_model": []}
 
+    # Normalize batter_hand: accept L/R from live feed, fall back to ALL
+    hand = batter_hand if batter_hand in ("L", "R") else "ALL"
+
     try:
-        baseline = get_baseline(pitcher_id, "ALL", 2026)
+        baseline = get_baseline(pitcher_id, hand, 2026)
+        # If no data for the specific hand, fall back to ALL
+        if not baseline and hand != "ALL":
+            hand = "ALL"
+            baseline = get_baseline(pitcher_id, hand, 2026)
         if not baseline:
             return {"count_model": [], "prev_pitch_model": [], "prev2_pitch_model": []}
 
@@ -298,19 +309,22 @@ def game_predictions(
         count_model: list[dict] = []
         count_model_n: int = 0
         if count:
-            matrix = get_count_matrix(pitcher_id, "ALL", 2026, baseline)
+            matrix = get_count_matrix(pitcher_id, hand, 2026, baseline)
             count_model, count_model_n = _to_predictions(matrix, count)
 
         prev_pitch_model: list[dict] = []
         prev_pitch_model_n: int = 0
         if prev_pitch:
-            matrix = get_previous_pitch_matrix(pitcher_id, "ALL", 2026, baseline)
+            matrix = get_previous_pitch_matrix(pitcher_id, hand, 2026, baseline)
             prev_pitch_model, prev_pitch_model_n = _to_predictions(matrix, prev_pitch)
+        else:
+            matrix = get_previous_pitch_matrix(pitcher_id, hand, 2026, baseline)
+            prev_pitch_model, prev_pitch_model_n = _to_predictions(matrix, "First Pitch")
 
         prev2_pitch_model: list[dict] = []
         prev2_pitch_model_n: int = 0
         if prev2_pitch:
-            matrix = get_previous_two_pitch_matrix(pitcher_id, "ALL", 2026, baseline)
+            matrix = get_previous_two_pitch_matrix(pitcher_id, hand, 2026, baseline)
             prev2_pitch_model, prev2_pitch_model_n = _to_predictions(matrix, prev2_pitch)
 
         return {
@@ -321,7 +335,7 @@ def game_predictions(
             "prev2_pitch_model": prev2_pitch_model,
             "prev2_pitch_model_n": prev2_pitch_model_n,
         }
-    except Exception as e:
+    except Exception:
         return {"count_model": [], "prev_pitch_model": [], "prev2_pitch_model": []}
 
 

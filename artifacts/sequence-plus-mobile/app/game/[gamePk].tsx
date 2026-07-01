@@ -213,6 +213,8 @@ export default function GameScreen() {
     [game]
   );
 
+  const batterHand = game?.batter_stand as "L" | "R" | undefined;
+
   const { data: predictions } = useGetGamePredictions(
     gamePkNum,
     {
@@ -220,6 +222,7 @@ export default function GameScreen() {
       count: countStr,
       prev_pitch: prevPitchParams.prev_pitch,
       prev2_pitch: prevPitchParams.prev2_pitch,
+      ...(batterHand ? { batter_hand: batterHand } : {}),
     },
     {
       query: {
@@ -414,9 +417,18 @@ export default function GameScreen() {
       {/* Predictions */}
       {predictions && game.pitcher_id && (
         <>
-          <Text style={[styles.sectionHeader, { color: c.foreground, fontFamily: "Inter_700Bold" }]}>
-            Pitch Predictions
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 }}>
+            <Text style={[styles.sectionHeader, { color: c.foreground, fontFamily: "Inter_700Bold" }]}>
+              Pitch Predictions
+            </Text>
+            {batterHand && (
+              <View style={[styles.handBadge, { backgroundColor: `${c.primary}1A`, borderColor: `${c.primary}33` }]}>
+                <Text style={[styles.handBadgeText, { color: c.primary, fontFamily: "Inter_600SemiBold" }]}>
+                  {batterHand === "L" ? "vs LHB" : "vs RHB"}
+                </Text>
+              </View>
+            )}
+          </View>
           <Text style={[styles.sectionSub, { color: c.mutedForeground, fontFamily: "Inter_400Regular" }]}>
             Count: {game.balls}–{game.strikes}
           </Text>
@@ -519,6 +531,8 @@ const styles = StyleSheet.create({
   pctText: { fontSize: 13, width: 38, textAlign: "right" },
   noPredCard: { borderRadius: 10, borderWidth: 1, padding: 16, flexDirection: "row", alignItems: "center", gap: 10 },
   noPredText: { fontSize: 13, flex: 1 },
+  handBadge: { borderWidth: 1, borderRadius: 4, paddingHorizontal: 7, paddingVertical: 3 },
+  handBadgeText: { fontSize: 11, letterSpacing: 0.3 },
   errorText: { fontSize: 16, marginTop: 8 },
   retryBtn: { paddingHorizontal: 24, paddingVertical: 10, marginTop: 8 },
   retryText: { color: "#fff", fontSize: 14 },

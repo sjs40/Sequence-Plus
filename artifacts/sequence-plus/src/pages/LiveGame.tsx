@@ -116,6 +116,8 @@ export default function LiveGame() {
     return `${olderPitch.pitch_type} | ${olderPitch.description} \u2192 ${newerPitch.pitch_type} | ${newerPitch.description}`;
   })();
 
+  const batterHand = game?.batter_stand as "L" | "R" | undefined;
+
   const {
     data: predictions,
     isLoading: isLoadingPredictions,
@@ -127,6 +129,7 @@ export default function LiveGame() {
       count,
       prev_pitch: prevPitch,
       prev2_pitch: prev2Pitch,
+      ...(batterHand ? { batter_hand: batterHand } : {}),
     },
     { query: { enabled: !!game && !!pitcherId } as any }
   );
@@ -332,6 +335,7 @@ export default function LiveGame() {
             prev2PitchModelN={predictions?.prev2_pitch_model_n ?? 0}
             prev2PitchEmpty={currentPitches.length < 2}
             isLoading={isLoadingPredictions}
+            batterHand={batterHand}
           />
         </>
       )}
