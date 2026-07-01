@@ -9,17 +9,26 @@ interface PredictionEntry {
 
 interface PredictionCardProps {
   title: string;
+  subtitle?: string;
   predictions: PredictionEntry[];
   n: number;
   empty?: boolean;
+  highlight?: boolean;
 }
 
-function PredictionCard({ title, predictions, n, empty }: PredictionCardProps) {
+function PredictionCard({ title, subtitle, predictions, n, empty, highlight }: PredictionCardProps) {
   return (
-    <Card className="p-4 bg-card border-border flex-1 min-w-0">
+    <Card
+      className={`p-4 bg-card border-border flex-1 min-w-0 transition-colors ${highlight ? "border-primary/40 bg-primary/5" : ""}`}
+    >
       <div className="flex items-baseline justify-between mb-3">
-        <div className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
-          {title}
+        <div>
+          <div className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
+            {title}
+          </div>
+          {subtitle && (
+            <div className="text-[9px] font-mono text-primary mt-0.5">{subtitle}</div>
+          )}
         </div>
         {!empty && n > 0 && (
           <div className="text-[10px] font-mono text-muted-foreground/60">
@@ -71,8 +80,17 @@ interface PredictionPanelsProps {
   prev2PitchModel: PredictionEntry[];
   prev2PitchModelN: number;
   prev2PitchEmpty: boolean;
+  leverageModel?: PredictionEntry[];
+  leverageModelN?: number;
+  leverageTier?: string;
   isLoading?: boolean;
   batterHand?: "L" | "R";
+}
+
+function tierLabel(tier: string | undefined): string {
+  if (tier === "hitter") return "Hitter's Count";
+  if (tier === "pitcher") return "Pitcher's Count";
+  return "Neutral Count";
 }
 
 export default function PredictionPanels({
@@ -84,10 +102,14 @@ export default function PredictionPanels({
   prev2PitchModel,
   prev2PitchModelN,
   prev2PitchEmpty,
+  leverageModel,
+  leverageModelN,
+  leverageTier,
   isLoading,
   batterHand,
 }: PredictionPanelsProps) {
   const handLabel = batterHand === "L" ? "vs LHB" : batterHand === "R" ? "vs RHB" : null;
+  const showLeverage = leverageModel !== undefined;
 
   return (
     <div className="space-y-2">
@@ -102,7 +124,7 @@ export default function PredictionPanels({
       <div className="flex gap-3 flex-col sm:flex-row">
         {isLoading ? (
           <>
-            {["Count Model", "Prev Pitch Model", "Prev 2 Pitches Model"].map((title) => (
+            {["Count Model", "Prev Pitch Model", "Prev 2 Pitches Model", ...(showLeverage ? ["Count Leverage"] : [])].map((title) => (
               <Card key={title} className="p-4 bg-card border-border flex-1 min-w-0 animate-pulse">
                 <div className="h-3 bg-muted rounded w-24 mb-3" />
                 <div className="space-y-2">
@@ -118,6 +140,15 @@ export default function PredictionPanels({
             <PredictionCard title="Count Model" predictions={countModel} n={countModelN} />
             <PredictionCard title="Prev Pitch Model" predictions={prevPitchModel} n={prevPitchModelN} empty={prevPitchEmpty} />
             <PredictionCard title="Prev 2 Pitches Model" predictions={prev2PitchModel} n={prev2PitchModelN} empty={prev2PitchEmpty} />
+            {showLeverage && (
+              <PredictionCard
+                title="Count Leverage"
+                subtitle={tierLabel(leverageTier)}
+                predictions={leverageModel ?? []}
+                n={leverageModelN ?? 0}
+                highlight={true}
+              />
+            )}
           </>
         )}
       </div>

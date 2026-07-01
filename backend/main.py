@@ -9,8 +9,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from db import init_db, has_data, get_pitcher_count, get_last_updated, set_last_updated
 from player_lookup import get_pitchers as _get_pitchers
-from aggregations import get_baseline, get_count_matrix, get_previous_pitch_matrix, get_previous_two_pitch_matrix
-from mock_data import MOCK_PITCHERS, get_mock_dashboard
+from aggregations import (
+    get_baseline, get_count_matrix, get_previous_pitch_matrix, get_previous_two_pitch_matrix,
+    get_runner_config_matrix, get_leverage_tier_mix, get_putaway_profile, compute_entropy_score,
+)
+from mock_data import (
+    MOCK_PITCHERS, get_mock_dashboard,
+    MOCK_RUNNER_CONFIG_MATRIX, MOCK_LEVERAGE_TIERS, MOCK_PUTAWAY_PROFILE, MOCK_ENTROPY_SCORE,
+)
 from mlb_api import get_today_games, get_live_game
 
 DATA_MODE = os.environ.get("DATA_MODE", "dev").lower()
@@ -337,6 +343,80 @@ def game_predictions(
         }
     except Exception:
         return {"count_model": [], "prev_pitch_model": [], "prev2_pitch_model": []}
+
+
+@app.get("/runner-config-matrix")
+def runner_config_matrix_endpoint(
+    pitcher_id: int = Query(...),
+    batter_hand: str = Query(default="ALL"),
+    season: int = Query(default=2026),
+):
+    """Return pitch mix grouped by runner configuration."""
+    if batter_hand not in ("L", "R", "ALL"):
+        raise HTTPException(status_code=400, detail="batter_hand must be L, R, or ALL")
+    if not has_data():
+        return MOCK_RUNNER_CONFIG_MATRIX
+    try:
+        return get_runner_config_matrix(pitcher_id, batter_hand, season)
+    except Exception:
+        return MOCK_RUNNER_CONFIG_MATRIX
+
+
+@app.get("/leverage-tiers")
+def leverage_tiers_endpoint(
+    pitcher_id: int = Query(...),
+    batter_hand: str = Query(default="ALL"),
+    season: int = Query(default=2026),
+):
+    """Return pitch mix broken down by count leverage tier (hitter/pitcher/neutral)."""
+    if batter_hand not in ("L", "R", "ALL"):
+        raise HTTPException(status_code=400, detail="batter_hand must be L, R, or ALL")
+    if not has_data():
+        return MOCK_LEVERAGE_TIERS
+    try:
+        return get_leverage_tier_mix(pitcher_id, batter_hand, season)
+    except Exception:
+        return MOCK_LEVERAGE_TIERS
+
+
+@app.get("/putaway-profile")
+def putaway_profile_endpoint(
+    pitcher_id: int = Query(...),
+    batter_hand: str = Query(default="ALL"),
+    season: int = Query(default=2026),
+):
+    """Return two-strike pitch tendencies (usage, whiff%, CSW%)."""
+    if batter_hand not in ("L", "R", "ALL"):
+        raise HTTPException(status_code=400, detail="batter_hand must be L, R, or ALL")
+    if not has_data():
+        return MOCK_PUTAWAY_PROFILE
+    try:
+        result = get_putaway_profile(pitcher_id, batter_hand, season)
+        if result["total_n"] == 0:
+            return MOCK_PUTAWAY_PROFILE
+        return result
+    except Exception:
+        return MOCK_PUTAWAY_PROFILE
+
+
+@app.get("/entropy-score")
+def entropy_score_endpoint(
+    pitcher_id: int = Query(...),
+    batter_hand: str = Query(default="ALL"),
+    season: int = Query(default=2026),
+):
+    """Return pitch entropy score (predictability metric)."""
+    if batter_hand not in ("L", "R", "ALL"):
+        raise HTTPException(status_code=400, detail="batter_hand must be L, R, or ALL")
+    if not has_data():
+        return MOCK_ENTROPY_SCORE
+    try:
+        result = compute_entropy_score(pitcher_id, batter_hand, season)
+        if result is None:
+            return MOCK_ENTROPY_SCORE
+        return result
+    except Exception:
+        return MOCK_ENTROPY_SCORE
 
 
 if __name__ == "__main__":

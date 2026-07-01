@@ -1,0 +1,2 @@
+- [DB description column raw values](db-description-raw.md) — pitches.description stores raw Statcast strings (called_strike, swinging_strike, etc.), NOT normalized. prior_pitch_description stores the normalized form.
+- [Runner config null data](runner-config-null.md) — on_1b/on_2b/on_3b added to schema but existing data has NULLs; runner_config='empty' for all historical pitches until data reload.

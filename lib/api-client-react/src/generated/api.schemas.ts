@@ -233,3 +233,54 @@ export const GetGamePredictionsBatterHand = {
   R: 'R',
 } as const;
 
+
+// ---------------------------------------------------------------------------
+// New feature types: Runner Config, Leverage Tiers, Put-Away Profile, Entropy
+// ---------------------------------------------------------------------------
+
+export interface PitchMixSimple {
+  pitch_type: string;
+  pitch_name: string;
+  pct: number;
+  n: number;
+}
+
+export interface RunnerConfigRow {
+  runner_config: string;
+  n: number;
+  pitches: PitchMixSimple[];
+}
+
+export interface LeverageTierRow {
+  tier: 'hitter' | 'pitcher' | 'neutral';
+  total_n: number;
+  pitches: PitchMixSimple[];
+}
+
+export interface PutAwayPitchEntry {
+  pitch_type: string;
+  pitch_name: string;
+  n: number;
+  usage_pct: number;
+  /** @nullable */
+  whiff_pct: number | null;
+  /** @nullable */
+  csw_pct: number | null;
+}
+
+export interface PutAwayProfile {
+  total_n: number;
+  pitches: PutAwayPitchEntry[];
+}
+
+export interface EntropyScore {
+  overall_entropy: number;
+  conditional_entropy: number;
+  label: 'Predictable' | 'Moderate' | 'Unpredictable';
+}
+
+export type AnalyticsParams = {
+  pitcher_id: number;
+  batter_hand?: 'L' | 'R' | 'ALL';
+  season?: number;
+};

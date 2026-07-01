@@ -41,9 +41,17 @@ def init_db():
             prior2_pitch_description VARCHAR,
             prior_sequence_key VARCHAR,
             prior2_sequence_key VARCHAR,
+            on_1b BIGINT,
+            on_2b BIGINT,
+            on_3b BIGINT,
             PRIMARY KEY (game_pk, at_bat_number, pitch_number, pitcher)
         )
     """)
+    # Migrate: add new columns if they don't exist yet (existing DBs)
+    existing = {row[1] for row in con.execute("PRAGMA table_info(pitches)").fetchall()}
+    for col, dtype in [("on_1b", "BIGINT"), ("on_2b", "BIGINT"), ("on_3b", "BIGINT")]:
+        if col not in existing:
+            con.execute(f"ALTER TABLE pitches ADD COLUMN {col} {dtype}")
     con.execute("""
         CREATE TABLE IF NOT EXISTS meta (
             key VARCHAR PRIMARY KEY,

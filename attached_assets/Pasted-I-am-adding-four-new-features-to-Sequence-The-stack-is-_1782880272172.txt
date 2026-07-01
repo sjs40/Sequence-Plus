@@ -1,0 +1,169 @@
+I am adding four new features to Sequence+. The stack is FastAPI (Python) + DuckDB 
+backend, React + Vite + TypeScript frontend, Express proxy. Statcast pitch data is 
+stored in DuckDB at backend/data/sequence_plus.duckdb. Pitch-level rows include 
+standard Statcast columns including on_1b, on_2b, on_3b, balls, strikes, 
+pitch_type, and batter_hand.
+
+Do not touch the existing aggregations (baseline_pitch_mix, count_matrix, 
+prev_pitch, prev_2_pitch). Add the new features alongside them.
+
+---
+
+FEATURE 1: RUNNER CONFIGURATION AS A STATE VARIABLE
+
+In backend/db.py (or wherever the schema is defined), add a derived column 
+runner_config to the pitch table using a CASE statement on on_1b, on_2b, on_3b:
+- 'empty' when all null
+- '1b' when on_1b is not null, others null
+- '2b' when on_2b is not null, others null
+- '3b' when on_3b is not null, others null
+- '1b_2b' when on_1b and on_2b not null
+- '1b_3b' when on_1b and on_3b not null
+- '2b_3b' when on_2b and on_3b not null
+- 'loaded' when all three not null
+
+In backend/aggregations.py, create a new function 
+get_count_matrix_by_runner_config(pitcher_id, batter_hand, season) that groups 
+pitch_type frequency by (balls, strikes, runner_config). Return as JSON in the 
+format: { runner_config: string, count: string, pitches: [{type, pct, n}] }
+
+In backend/main.py, add a new endpoint:
+GET /api/runner-config-matrix
+Query params: pitcher_id, batter_hand (L/R/ALL), season
+Returns the runner_config count matrix.
+
+On the live game page (in artifacts/sequence-plus/src), the runner configuration 
+is already displayed visually. Read the current runner state (which runners are on 
+base) from the live game state and derive the runner_config string using the same 
+logic above. Add a "Runner Config" label below the existing Count Model, Prev Pitch 
+Model, and Prev 2 Pitches Model cards that filters the displayed pitch mix to the 
+matching runner_config rows from the runner-config-matrix endpoint. Show sample 
+size (n=X). If n < 10, show a "Low sample" warning badge in orange.
+
+---
+
+FEATURE 2: COUNT LEVERAGE TIER MODEL
+
+In backend/aggregations.py, create a function 
+get_leverage_tier_mix(pitcher_id, batter_hand, season) that:
+1. Classifies each pitch's count into one of three tiers:
+   - "hitter" if (balls=3,strikes=1) OR (balls=3,strikes=0) OR (balls=2,strikes=0)
+   - "pitcher" if (balls=0,strikes=2) OR (balls=1,strikes=2)
+   - "neutral" for all other counts
+2. Aggregates pitch_type frequency within each tier
+3. Returns: { tier: "hitter"|"pitcher"|"neutral", pitches: [{type, pct, n}], 
+   total_n: int }
+
+In backend/main.py, add:
+GET /api/leverage-tiers
+Query params: pitcher_id, batter_hand, season
+
+On the live game page, add a new "Count Leverage" card as the fourth model card 
+(alongside Count Model, Prev Pitch Model, Prev 2 Pitches Model). This card:
+- Reads the current count (balls, strikes) from live game state
+- Determines which tier the current count falls into (hitter/pitcher/neutral)
+- Highlights the active tier label in the card header 
+  (green for hitter, red for pitcher, gray for neutral)
+- Shows the pitch type distribution for the active tier with percentage bars 
+  using the same bar styling as the existing model cards
+- Shows total sample size n=X
+- Labels: "HITTER COUNT", "PITCHER COUNT", "NEUTRAL COUNT" depending on active tier
+
+---
+
+FEATURE 3: PUT-AWAY PROFILE CARD
+
+In backend/aggregations.py, create a function 
+get_putaway_profile(pitcher_id, batter_hand, season) that:
+1. Filters to all pitches where strikes = 2 (i.e., 0-2, 1-2, 2-2, 3-2 counts)
+2. Calculates for each pitch_type:
+   - usage_pct: share of two-strike pitches
+   - whiff_pct: swinging strikes / total swings (where description = 
+     'swinging_strike' or 'swinging_strike_blocked')
+   - csw_pct: (called_strike + swinging_strike) / total pitches of that type
+   - chase_pct: swings on pitches outside the strike zone / 
+     total pitches outside zone
+3. Returns: [{ pitch_type, usage_pct, whiff_pct, csw_pct, n }] sorted by 
+   usage_pct descending
+
+In backend/main.py, add:
+GET /api/putaway-profile
+Query params: pitcher_id, batter_hand, season
+
+On the live game page, add a "PUT-AWAY PROFILE" card displayed BELOW the four 
+model prediction cards. The card should:
+- Have a header "PUT-AWAY PROFILE" with subtitle "2-Strike Pitch Tendencies"
+- Show a table with columns: PITCH | USAGE | WHIFF% | CSW%
+- Each row shows the pitch type abbreviation (colored dot matching existing 
+  pitch type color scheme), usage percentage bar, whiff%, csw%
+- Highlight the row with highest whiff% in a subtle gold/amber accent
+- Show total sample size n=X in the card header
+- If the current at-bat count has strikes=2, add a subtle pulsing border 
+  around the card to indicate relevance
+
+---
+
+FEATURE 4: PITCH ENTROPY SCORE
+
+In backend/aggregations.py, create a function 
+compute_entropy_score(pitcher_id, batter_hand, season) that:
+1. Gets overall pitch type distribution for the pitcher
+2. Computes Shannon entropy: H = -sum(p * log2(p)) for each pitch type p
+3. Normalizes to 0-100 scale where:
+   - 0 = perfectly predictable (throws same pitch every time)
+   - 100 = maximally unpredictable (uniform distribution across all pitch types)
+   Normalization: score = (H / log2(num_pitch_types)) * 100
+4. Also computes count-conditional entropy: average entropy across all count 
+   states weighted by count frequency. This is the more meaningful metric.
+5. Returns: { 
+     overall_entropy: float (0-100),
+     conditional_entropy: float (0-100),
+     label: "Predictable" | "Moderate" | "Unpredictable",
+     label_thresholds: <30 = Predictable, 30-60 = Moderate, >60 = Unpredictable
+   }
+
+In backend/main.py, add:
+GET /api/entropy-score
+Query params: pitcher_id, batter_hand, season
+
+DASHBOARD (artifacts/sequence-plus/src):
+On the pitcher dashboard page, display the entropy score next to or below the 
+pitcher's name. Show:
+- A small circular badge or pill showing the numeric score (e.g., "42")
+- The label ("Predictable" / "Moderate" / "Unpredictable") in appropriate color:
+  green for Predictable, yellow for Moderate, red for Unpredictable
+- A tooltip on hover that says "Pitch Entropy Score: measures how predictable 
+  this pitcher's sequencing is. Lower = more predictable."
+- Use conditional_entropy as the primary displayed value
+
+LIVE GAME PAGE (artifacts/sequence-plus/src):
+Next to the pitcher name (Shota Imanaga) in the game header, add the same 
+entropy badge pill inline. Keep it compact (pill shape with score + label abbreviation: 
+"P" for Predictable, "M" for Moderate, "U" for Unpredictable).
+
+---
+
+GENERAL IMPLEMENTATION NOTES:
+
+1. All four new endpoints must respect the existing batter_hand filter 
+   (L/R/ALL) and season param pattern already used in /api/dashboard
+
+2. The dashboard endpoint GET /api/dashboard should be extended to include 
+   entropy_score in its response payload so the dashboard only needs one 
+   API call, not two.
+
+3. For mock_data.py: add mock responses for all four new endpoints that follow 
+   the same data shape as real responses. The app must still show demo data 
+   when no real Statcast data is loaded.
+
+4. Match the exact dark theme styling (background colors, text colors, bar 
+   colors, card padding) used in the existing Count Model, Prev Pitch Model, 
+   and Prev 2 Pitches Model cards. Do not introduce new color variables — 
+   reuse existing CSS variables or Tailwind classes already in use.
+
+5. All new cards on the live game page should be responsive and stack 
+   correctly on the same layout as existing model cards.
+
+6. Add TypeScript interfaces for all new API response shapes in the frontend.
+
+7. Update lib/api-spec/openapi.yaml to document all four new endpoints.

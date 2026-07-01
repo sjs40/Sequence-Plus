@@ -136,6 +136,81 @@ MOCK_PREV_TWO_PITCH_MATRIX = [
 ]
 
 
+MOCK_RUNNER_CONFIG_MATRIX = [
+    {"runner_config": "empty", "n": 512, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 44.1, "n": 226},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 27.3, "n": 140},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 16.4, "n": 84},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 12.3, "n": 63},
+    ]},
+    {"runner_config": "1b", "n": 198, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 49.5, "n": 98},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 24.7, "n": 49},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 15.7, "n": 31},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 10.1, "n": 20},
+    ]},
+    {"runner_config": "2b", "n": 87, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 39.1, "n": 34},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 32.2, "n": 28},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 16.1, "n": 14},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 12.6, "n": 11},
+    ]},
+    {"runner_config": "1b_2b", "n": 62, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 51.6, "n": 32},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 22.6, "n": 14},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 16.1, "n": 10},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 9.7, "n": 6},
+    ]},
+    {"runner_config": "loaded", "n": 28, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 57.1, "n": 16},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 21.4, "n": 6},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 14.3, "n": 4},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 7.1, "n": 2},
+    ]},
+]
+
+MOCK_LEVERAGE_TIERS = [
+    {"tier": "hitter", "total_n": 198, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 56.6, "n": 112},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 22.2, "n": 44},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 14.6, "n": 29},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 6.6, "n": 13},
+    ]},
+    {"tier": "pitcher", "total_n": 312, "pitches": [
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 38.5, "n": 120},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 22.8, "n": 71},
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 24.7, "n": 77},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 14.1, "n": 44},
+    ]},
+    {"tier": "neutral", "total_n": 700, "pitches": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "pct": 41.3, "n": 289},
+        {"pitch_type": "SL", "pitch_name": "Slider", "pct": 28.6, "n": 200},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "pct": 17.3, "n": 121},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "pct": 12.9, "n": 90},
+    ]},
+]
+
+MOCK_PUTAWAY_PROFILE = {
+    "total_n": 347,
+    "pitches": [
+        {"pitch_type": "SL", "pitch_name": "Slider", "n": 138, "usage_pct": 39.8,
+         "whiff_pct": 38.4, "csw_pct": 44.2},
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "n": 89, "usage_pct": 25.6,
+         "whiff_pct": 21.3, "csw_pct": 32.6},
+        {"pitch_type": "CU", "pitch_name": "Curveball", "n": 72, "usage_pct": 20.7,
+         "whiff_pct": 34.7, "csw_pct": 40.3},
+        {"pitch_type": "CH", "pitch_name": "Changeup", "n": 48, "usage_pct": 13.8,
+         "whiff_pct": 44.1, "csw_pct": 37.5},
+    ],
+}
+
+MOCK_ENTROPY_SCORE = {
+    "overall_entropy": 82.4,
+    "conditional_entropy": 47.3,
+    "label": "Moderate",
+}
+
+
 def get_mock_dashboard(pitcher_id: int, batter_hand: str, season: int) -> dict:
     """Return mock dashboard data for a given pitcher."""
     pitcher = next((p for p in MOCK_PITCHERS if p["pitcher_id"] == pitcher_id), MOCK_PITCHERS[0])

@@ -17,7 +17,8 @@ from db import get_connection, init_db, set_last_updated, DB_PATH, PARQUET_PATH
 KEEP_COLS = [
     "game_date", "game_pk", "pitcher", "player_name", "batter",
     "stand", "p_throws", "balls", "strikes", "pitch_type", "pitch_name",
-    "description", "events", "at_bat_number", "pitch_number"
+    "description", "events", "at_bat_number", "pitch_number",
+    "on_1b", "on_2b", "on_3b",
 ]
 
 
@@ -134,7 +135,8 @@ def upsert_df(df: pd.DataFrame):
             description, events, at_bat_number, pitch_number,
             count, prior_pitch_type, prior_pitch_description,
             prior2_pitch_type, prior2_pitch_description,
-            prior_sequence_key, prior2_sequence_key
+            prior_sequence_key, prior2_sequence_key,
+            on_1b, on_2b, on_3b
         FROM staging
     """)
     count = con.execute("SELECT COUNT(*) FROM pitches").fetchone()[0]

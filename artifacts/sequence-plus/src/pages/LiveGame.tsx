@@ -1,12 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useLocation } from "wouter";
-import { useGetGameLive, useGetGamePredictions } from "@workspace/api-client-react";
-import type { LivePitch } from "@workspace/api-client-react";
+import {
+  useGetGameLive,
+  useGetGamePredictions,
+  useGetRunnerConfigMatrix,
+  useGetLeverageTiers,
+  useGetPutAwayProfile,
+  useGetEntropyScore,
+} from "@workspace/api-client-react";
+import type { LivePitch, PutAwayPitchEntry } from "@workspace/api-client-react";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import BasesDiamond from "@/components/BasesDiamond";
 import StrikeZone from "@/components/StrikeZone";
 import PredictionPanels from "@/components/PredictionPanels";
+import { getPitchColor } from "@/lib/pitchColors";
+import { Card } from "@/components/ui/card";
 
 function CountDots({
   label,
@@ -61,6 +70,158 @@ function ordinal(n: number): string {
   const s = ["th", "st", "nd", "rd"];
   const v = n % 100;
   return n + (s[(v - 20) % 10] ?? s[v] ?? s[0]);
+}
+
+function computeRunnerConfig(onFirst: boolean, onSecond: boolean, onThird: boolean): string {
+  const parts: string[] = [];
+  if (onFirst) parts.push("1b");
+  if (onSecond) parts.push("2b");
+  if (onThird) parts.push("3b");
+  if (parts.length === 0) return "empty";
+  if (parts.length === 3) return "loaded";
+  return parts.join("_");
+}
+
+function runnerConfigLabel(rc: string): string {
+  const map: Record<string, string> = {
+    empty: "Bases Empty",
+    "1b": "Runner on 1st",
+    "2b": "Runner on 2nd",
+    "3b": "Runner on 3rd",
+    "1b_2b": "Runners on 1st & 2nd",
+    "1b_3b": "Runners on 1st & 3rd",
+    "2b_3b": "Runners on 2nd & 3rd",
+    loaded: "Bases Loaded",
+  };
+  return map[rc] ?? rc;
+}
+
+function computeTier(balls: number, strikes: number): "hitter" | "pitcher" | "neutral" {
+  if ((balls === 3 && strikes <= 1) || (balls === 2 && strikes === 0)) return "hitter";
+  if (balls <= 1 && strikes === 2) return "pitcher";
+  return "neutral";
+}
+
+function EntropyPill({ label, score }: { label: string; score: number }) {
+  const colors: Record<string, string> = {
+    Predictable: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+    Moderate: "bg-amber-500/15 text-amber-400 border-amber-500/30",
+    Unpredictable: "bg-rose-500/15 text-rose-400 border-rose-500/30",
+  };
+  const cls = colors[label] ?? colors.Moderate;
+  return (
+    <span className={cn("text-[10px] font-mono font-semibold px-2 py-0.5 rounded border", cls)}>
+      Entropy {score.toFixed(1)}% · {label}
+    </span>
+  );
+}
+
+function RunnerConfigCard({
+  runnerConfig,
+  pitches,
+  n,
+}: {
+  runnerConfig: string;
+  pitches: { pitch_type: string; pitch_name: string; pct: number; n: number }[];
+  n: number;
+}) {
+  return (
+    <Card className="p-4 bg-card border-border">
+      <div className="flex items-baseline justify-between mb-3">
+        <div>
+          <div className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
+            Runner Config
+          </div>
+          <div className="text-[11px] font-semibold text-foreground mt-0.5">
+            {runnerConfigLabel(runnerConfig)}
+          </div>
+        </div>
+        {n > 0 && (
+          <div className="text-[10px] font-mono text-muted-foreground/60">n={n.toLocaleString()}</div>
+        )}
+      </div>
+      {pitches.length === 0 ? (
+        <div className="text-xs text-muted-foreground/60 text-center py-4">No data for this configuration</div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2">
+          {pitches.map((p) => (
+            <div key={p.pitch_type} className="space-y-0.5">
+              <div className="flex justify-between items-center text-xs">
+                <span className="font-bold" style={{ color: getPitchColor(p.pitch_type) }}>
+                  {p.pitch_type}
+                </span>
+                <span className="font-mono text-foreground/80">{p.pct.toFixed(1)}%</span>
+              </div>
+              <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-500"
+                  style={{ width: `${p.pct}%`, backgroundColor: getPitchColor(p.pitch_type) }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function PutAwayProfileCard({ pitches, totalN }: { pitches: PutAwayPitchEntry[]; totalN: number }) {
+  return (
+    <Card className="p-4 bg-card border-border">
+      <div className="flex items-baseline justify-between mb-3">
+        <div className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase">
+          Put-Away Profile
+        </div>
+        <div className="text-[10px] font-mono text-muted-foreground/60">
+          2-strike · n={totalN.toLocaleString()}
+        </div>
+      </div>
+      {pitches.length === 0 ? (
+        <div className="text-xs text-muted-foreground/60 text-center py-4">No data available</div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-border">
+                <th className="text-left pb-2 font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">
+                  Pitch
+                </th>
+                <th className="text-right pb-2 font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">
+                  Usage
+                </th>
+                <th className="text-right pb-2 font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">
+                  Whiff%
+                </th>
+                <th className="text-right pb-2 font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">
+                  CSW%
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/50">
+              {pitches.map((p) => (
+                <tr key={p.pitch_type} className="hover:bg-muted/20 transition-colors">
+                  <td className="py-2 pr-3">
+                    <span className="font-bold" style={{ color: getPitchColor(p.pitch_type) }}>
+                      {p.pitch_type}
+                    </span>
+                    <span className="text-muted-foreground ml-1.5">{p.pitch_name}</span>
+                  </td>
+                  <td className="py-2 text-right font-mono">{p.usage_pct.toFixed(1)}%</td>
+                  <td className="py-2 text-right font-mono">
+                    {p.whiff_pct != null ? `${p.whiff_pct.toFixed(1)}%` : "—"}
+                  </td>
+                  <td className="py-2 text-right font-mono">
+                    {p.csw_pct != null ? `${p.csw_pct.toFixed(1)}%` : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
 }
 
 export default function LiveGame() {
@@ -133,6 +294,46 @@ export default function LiveGame() {
     },
     { query: { enabled: !!game && !!pitcherId } as any }
   );
+
+  // Analytics hooks — pitcher-season level, re-fetch when pitcher or hand changes
+  const analyticsEnabled = !!pitcherId && !!game;
+  const analyticsParams = {
+    pitcher_id: pitcherId,
+    batter_hand: (batterHand ?? "ALL") as "L" | "R" | "ALL",
+    season: 2026,
+  };
+
+  const { data: runnerConfigMatrix } = useGetRunnerConfigMatrix(analyticsParams, {
+    enabled: analyticsEnabled,
+  } as any);
+
+  const { data: leverageTiers } = useGetLeverageTiers(analyticsParams, {
+    enabled: analyticsEnabled,
+  } as any);
+
+  const { data: putawayProfile } = useGetPutAwayProfile(analyticsParams, {
+    enabled: analyticsEnabled,
+  } as any);
+
+  const { data: entropyScore } = useGetEntropyScore(analyticsParams, {
+    enabled: analyticsEnabled,
+  } as any);
+
+  // Derive current state context
+  const runnerConfig = game
+    ? computeRunnerConfig(game.on_first ?? false, game.on_second ?? false, game.on_third ?? false)
+    : "empty";
+
+  const currentTier = game ? computeTier(game.balls, game.strikes) : "neutral";
+  const currentTierData = leverageTiers?.find((t) => t.tier === currentTier);
+  const leverageModel = currentTierData?.pitches.map((p) => ({
+    pitch_type: p.pitch_type,
+    pitch_name: p.pitch_name,
+    pct: p.pct,
+  }));
+  const leverageModelN = currentTierData?.total_n ?? 0;
+
+  const currentRunnerConfigData = runnerConfigMatrix?.find((rc) => rc.runner_config === runnerConfig);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -260,6 +461,14 @@ export default function LiveGame() {
                   <div className="font-semibold text-sm truncate">
                     {game.pitcher_name ?? "—"}
                   </div>
+                  {entropyScore && (
+                    <div className="mt-1">
+                      <EntropyPill
+                        label={entropyScore.label}
+                        score={entropyScore.conditional_entropy}
+                      />
+                    </div>
+                  )}
                 </div>
                 <div>
                   <div className="text-[10px] text-muted-foreground uppercase tracking-wider font-mono">
@@ -334,9 +543,27 @@ export default function LiveGame() {
             prev2PitchModel={predictions?.prev2_pitch_model ?? []}
             prev2PitchModelN={predictions?.prev2_pitch_model_n ?? 0}
             prev2PitchEmpty={currentPitches.length < 2}
+            leverageModel={leverageModel}
+            leverageModelN={leverageModelN}
+            leverageTier={currentTier}
             isLoading={isLoadingPredictions}
             batterHand={batterHand}
           />
+
+          {runnerConfigMatrix && (
+            <RunnerConfigCard
+              runnerConfig={runnerConfig}
+              pitches={currentRunnerConfigData?.pitches ?? []}
+              n={currentRunnerConfigData?.n ?? 0}
+            />
+          )}
+
+          {putawayProfile && (
+            <PutAwayProfileCard
+              pitches={putawayProfile.pitches}
+              totalN={putawayProfile.total_n}
+            />
+          )}
         </>
       )}
     </div>

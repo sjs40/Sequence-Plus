@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useGetPitchers, useGetDashboard, useRefreshDevData } from "@workspace/api-client-react";
+import { useGetPitchers, useGetDashboard, useRefreshDevData, useGetEntropyScore } from "@workspace/api-client-react";
 import { Loader2, RefreshCw, AlertTriangle, AlertCircle, ChevronsUpDown, Check } from "lucide-react";
 import { format } from "date-fns";
 
@@ -65,6 +65,11 @@ export default function Dashboard() {
       season: 2026
     },
     { query: { enabled: !!selectedPitcher } as any }
+  );
+
+  const { data: entropyScore } = useGetEntropyScore(
+    { pitcher_id: Number(selectedPitcher), batter_hand: batterHand, season: 2026 },
+    { enabled: !!selectedPitcher } as any
   );
 
   const refreshMutation = useRefreshDevData({
@@ -193,8 +198,22 @@ export default function Dashboard() {
               
               {/* Header Info */}
               <div>
-                <h1 className="text-2xl font-bold tracking-tight mb-1 flex items-center gap-3">
+                <h1 className="text-2xl font-bold tracking-tight mb-1 flex flex-wrap items-center gap-3">
                   {dashboardData.pitcher.name}
+                  {entropyScore && (
+                    <span
+                      className={cn(
+                        "text-[11px] font-mono font-semibold px-2 py-0.5 rounded border",
+                        entropyScore.label === "Predictable"
+                          ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                          : entropyScore.label === "Moderate"
+                          ? "bg-amber-500/15 text-amber-400 border-amber-500/30"
+                          : "bg-rose-500/15 text-rose-400 border-rose-500/30"
+                      )}
+                    >
+                      Entropy {entropyScore.conditional_entropy.toFixed(1)}% · {entropyScore.label}
+                    </span>
+                  )}
                   {dashboardData.meta.is_mock && (
                     <Badge variant="destructive" className="font-mono text-[10px] py-0 tracking-wider">
                       DEMO DATA
