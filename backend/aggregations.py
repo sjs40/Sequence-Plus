@@ -474,3 +474,346 @@ def compute_entropy_score(pitcher_id: int, batter_hand: str, season: int) -> dic
         "conditional_entropy": conditional_score,
         "label": label,
     }
+
+
+# ---------------------------------------------------------------------------
+# Feature 5: Blended Next-Pitch Prediction Engine
+# ---------------------------------------------------------------------------
+
+def compute_blended_prediction(
+    pitcher_id: int,
+    batter_hand: str,
+    season: int,
+    count: str | None = None,
+    prev_pitch_key: str | None = None,
+    prev2_pitch_key: str | None = None,
+) -> dict | None:
+    """Blend baseline + contextual models into a single weighted prediction."""
+    baseline = get_baseline(pitcher_id, batter_hand, season)
+    if not baseline:
+        return None
+
+    baseline_map = {
+        e["pitch_type"]: {"pct": e["pct"], "n": e["n"], "pitch_name": e["pitch_name"] or e["pitch_type"]}
+        for e in baseline
+    }
+    total_baseline_n = sum(e["n"] for e in baseline)
+
+    def reliability(n: int) -> float:
+        return min(1.0, n / 75.0)
+
+    # --- Count model ---
+    count_pcts: dict[str, float] = {}
+    count_n = 0
+    if count:
+        matrix = get_count_matrix(pitcher_id, batter_hand, season, baseline)
+        for row in matrix:
+            if row["context"] == count:
+                count_n = row["n"]
+                for p in row["pitches"]:
+                    count_pcts[p["pitch_type"]] = p["pct"]
+                break
+
+    # --- Prev pitch model (use "First Pitch" if no prior pitch) ---
+    prev_pcts: dict[str, float] = {}
+    prev_n = 0
+    matrix = get_previous_pitch_matrix(pitcher_id, batter_hand, season, baseline)
+    lookup_key = prev_pitch_key if prev_pitch_key else "First Pitch"
+    for row in matrix:
+        if row["context"] == lookup_key:
+            prev_n = row["n"]
+            for p in row["pitches"]:
+                prev_pcts[p["pitch_type"]] = p["pct"]
+            break
+
+    # --- Prev 2-pitch model ---
+    prev2_pcts: dict[str, float] = {}
+    prev2_n = 0
+    if prev2_pitch_key:
+        matrix = get_previous_two_pitch_matrix(pitcher_id, batter_hand, season, baseline)
+        for row in matrix:
+            if row["context"] == prev2_pitch_key:
+                prev2_n = row["n"]
+                for p in row["pitches"]:
+                    prev2_pcts[p["pitch_type"]] = p["pct"]
+                break
+
+    # --- Weights ---
+    base_w = 0.20
+    count_w = 0.25 * reliability(count_n)
+    prev_w = 0.25 * reliability(prev_n)
+    prev2_w = 0.30 * reliability(prev2_n)
+
+    total_w = base_w + count_w + prev_w + prev2_w
+    if total_w == 0:
+        return None
+
+    base_wn = base_w / total_w
+    count_wn = count_w / total_w
+    prev_wn = prev_w / total_w
+    prev2_wn = prev2_w / total_w
+
+    # --- Blend ---
+    all_types = (
+        set(baseline_map.keys())
+        | set(count_pcts.keys())
+        | set(prev_pcts.keys())
+        | set(prev2_pcts.keys())
+    )
+
+    blended = []
+    for pt in all_types:
+        b_pct = baseline_map.get(pt, {}).get("pct", 0.0)
+        c_pct = count_pcts.get(pt, 0.0)
+        p_pct = prev_pcts.get(pt, 0.0)
+        p2_pct = prev2_pcts.get(pt, 0.0)
+
+        final_pct = (
+            base_wn * b_pct
+            + count_wn * c_pct
+            + prev_wn * p_pct
+            + prev2_wn * p2_pct
+        )
+
+        pitch_name = baseline_map.get(pt, {}).get("pitch_name", pt)
+        pp_vs = round(final_pct - b_pct, 1)
+
+        blended.append({
+            "pitch_type": pt,
+            "pitch_name": pitch_name,
+            "pct": round(final_pct, 1),
+            "baseline_pct": b_pct,
+            "pp_vs_baseline": pp_vs,
+            "components": {
+                "baseline": {"pct": b_pct, "weight": round(base_wn * 100, 1), "n": total_baseline_n},
+                "count": {"pct": c_pct, "weight": round(count_wn * 100, 1), "n": count_n},
+                "prev_pitch": {"pct": p_pct, "weight": round(prev_wn * 100, 1), "n": prev_n},
+                "prev2_pitch": {"pct": p2_pct, "weight": round(prev2_wn * 100, 1), "n": prev2_n},
+            },
+        })
+
+    blended.sort(key=lambda x: x["pct"], reverse=True)
+    if not blended:
+        return None
+
+    top = blended[0]
+    second_pct = blended[1]["pct"] if len(blended) > 1 else 0.0
+    separation_pp = round(top["pct"] - second_pct, 1)
+
+    # --- Confidence ---
+    ctx_items = [
+        (count_n, count_w),
+        (prev_n, prev_w),
+        (prev2_n, prev2_w),
+    ]
+    active = [(n, w) for n, w in ctx_items if w > 0]
+    sample_support = (
+        sum(reliability(n) for n, _ in active) / len(active)
+        if active else 0.0
+    )
+    confidence_score = round(0.7 * sample_support + 0.3 * min(1.0, separation_pp / 20.0), 2)
+
+    if confidence_score >= 0.75 and separation_pp >= 8:
+        confidence = "High"
+    elif confidence_score >= 0.45:
+        confidence = "Medium"
+    else:
+        confidence = "Low"
+
+    # --- Why text ---
+    ctx_parts = []
+    if count_n > 0:
+        ctx_parts.append("count")
+    if prev_n > 0:
+        ctx_parts.append("previous-pitch context")
+    if prev2_n > 0:
+        ctx_parts.append("2-pitch history")
+
+    ctx_str = (", supported by " + " and ".join(ctx_parts) + ".") if ctx_parts else "."
+    sign = "+" if top["pp_vs_baseline"] >= 0 else ""
+    why_short = (
+        f"{top['pitch_name']} leads the blend: {top['pct']}%, "
+        f"{sign}{top['pp_vs_baseline']} pp vs baseline{ctx_str}"
+    )
+
+    for e in blended:
+        e["confidence"] = confidence
+        e["confidence_score"] = confidence_score
+        if e is top:
+            e["why_short"] = why_short
+        else:
+            s = "+" if e["pp_vs_baseline"] >= 0 else ""
+            e["why_short"] = f"{e['pitch_name']}: {e['pct']}%, {s}{e['pp_vs_baseline']} pp vs baseline."
+
+    return {
+        "blended_model": blended,
+        "top_prediction": top,
+        "confidence": confidence,
+        "confidence_score": confidence_score,
+        "separation_pp": separation_pp,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Feature 6: Batter Pitch-Type Profile
+# ---------------------------------------------------------------------------
+
+def get_batter_pitch_type_profile(batter_id: int, season: int) -> dict:
+    """Aggregate batter performance by pitch type from the pitches table."""
+    con = get_connection()
+
+    try:
+        existing_cols = {row[1] for row in con.execute("PRAGMA table_info(pitches)").fetchall()}
+        has_woba = "estimated_woba_using_speedangle" in existing_cols
+        has_run_val = "delta_run_exp" in existing_cols
+
+        woba_expr = (
+            "ROUND(AVG(CASE WHEN estimated_woba_using_speedangle IS NOT NULL "
+            "THEN estimated_woba_using_speedangle END), 3)"
+            if has_woba else "NULL::DOUBLE"
+        )
+        run_val_expr = (
+            "CASE WHEN COUNT(*) >= 10 THEN ROUND(SUM(CASE WHEN delta_run_exp IS NOT NULL "
+            "THEN delta_run_exp ELSE 0 END) / COUNT(*) * 100, 2) ELSE NULL::DOUBLE END"
+            if has_run_val else "NULL::DOUBLE"
+        )
+
+        rows = con.execute(f"""
+            SELECT
+                pitch_type,
+                MAX(pitch_name) as pitch_name,
+                COUNT(*) as n,
+                ROUND(
+                    SUM(CASE WHEN description IN (
+                        'swinging_strike', 'swinging_strike_blocked', 'missed_bunt', 'swinging_pitchout'
+                    ) THEN 1 ELSE 0 END) * 100.0 /
+                    NULLIF(SUM(CASE WHEN description IN (
+                        'swinging_strike', 'swinging_strike_blocked', 'missed_bunt', 'swinging_pitchout',
+                        'foul', 'foul_tip', 'foul_bunt', 'bunt_foul_tip', 'hit_into_play'
+                    ) THEN 1 ELSE 0 END), 0),
+                1) as whiff_rate,
+                {woba_expr} as woba,
+                {run_val_expr} as run_value_per_100
+            FROM pitches
+            WHERE batter = ?
+              AND YEAR(game_date) = ?
+              AND pitch_type IS NOT NULL
+              AND pitch_type != ''
+            GROUP BY pitch_type
+            ORDER BY n DESC
+        """, [batter_id, season]).fetchall()
+    except Exception:
+        con.close()
+        return {"batter_id": batter_id, "batter_name": None, "season": season, "pitch_type_profile": []}
+
+    con.close()
+
+    profile = []
+    for r in rows:
+        profile.append({
+            "pitch_type": r[0],
+            "pitch_name": r[1] or r[0],
+            "n": r[2],
+            "whiff_rate": float(r[3]) if r[3] is not None else None,
+            "chase_rate": None,
+            "zone_rate": None,
+            "woba": float(r[4]) if r[4] is not None else None,
+            "run_value_per_100": float(r[5]) if r[5] is not None else None,
+        })
+
+    return {
+        "batter_id": batter_id,
+        "batter_name": None,
+        "season": season,
+        "pitch_type_profile": profile,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Feature 7: Game Plan Deviation
+# ---------------------------------------------------------------------------
+
+def get_game_plan_deviation(
+    pitcher_id: int,
+    season: int,
+    today_pitches: list[dict],
+) -> dict:
+    """Compare today's pitch mix to the pitcher's season baseline."""
+    baseline = get_baseline(pitcher_id, "ALL", season)
+    if not baseline:
+        return {"pitcher_id": pitcher_id, "total_today": 0, "rows": [], "headline": None, "waiting": False}
+
+    baseline_map = {
+        e["pitch_type"]: {"pct": e["pct"], "n": e["n"], "pitch_name": e["pitch_name"] or e["pitch_type"]}
+        for e in baseline
+    }
+    total_today = sum(p.get("n", 0) for p in today_pitches)
+
+    if total_today < 15:
+        return {
+            "pitcher_id": pitcher_id,
+            "total_today": total_today,
+            "rows": [],
+            "headline": None,
+            "waiting": True,
+        }
+
+    rows = []
+    seen_types: set[str] = set()
+
+    for p in today_pitches:
+        pt = p.get("pitch_type", "")
+        if not pt:
+            continue
+        seen_types.add(pt)
+        n_today = p.get("n", 0)
+        today_pct = round(n_today / total_today * 100, 1)
+        season_info = baseline_map.get(pt, {"pct": 0.0, "n": 0, "pitch_name": pt})
+        season_pct = season_info["pct"]
+        pp_diff = round(today_pct - season_pct, 1)
+        rows.append({
+            "pitch_type": pt,
+            "pitch_name": p.get("pitch_name") or season_info.get("pitch_name") or pt,
+            "today_pct": today_pct,
+            "season_pct": season_pct,
+            "pp_diff": pp_diff,
+            "today_n": n_today,
+            "season_n": season_info["n"],
+        })
+
+    # Add season pitches not thrown today
+    for e in baseline:
+        if e["pitch_type"] not in seen_types:
+            rows.append({
+                "pitch_type": e["pitch_type"],
+                "pitch_name": e["pitch_name"] or e["pitch_type"],
+                "today_pct": 0.0,
+                "season_pct": e["pct"],
+                "pp_diff": round(-e["pct"], 1),
+                "today_n": 0,
+                "season_n": e["n"],
+            })
+
+    rows.sort(key=lambda x: abs(x["pp_diff"]), reverse=True)
+
+    # Build headline
+    flagged = [r for r in rows if abs(r["pp_diff"]) >= 8]
+    if flagged:
+        more = [r for r in flagged if r["pp_diff"] > 0]
+        less = [r for r in flagged if r["pp_diff"] < 0]
+        parts = []
+        if more:
+            parts.append("More " + "/".join(r["pitch_name"] for r in more[:2]))
+        if less:
+            parts.append("fewer " + "/".join(r["pitch_name"] for r in less[:2]))
+        headline = (", ".join(parts) + " than usual.") if parts else None
+    else:
+        headline = "Pitch mix tracking close to season average."
+
+    return {
+        "pitcher_id": pitcher_id,
+        "total_today": total_today,
+        "rows": rows,
+        "headline": headline,
+        "waiting": False,
+    }

@@ -114,6 +114,12 @@ export interface LivePitch {
   pitch_number: number;
 }
 
+export interface TodayPitchMixEntry {
+  pitch_type: string;
+  pitch_name: string;
+  n: number;
+}
+
 export interface LiveGameState {
   game_pk: number;
   status: string;
@@ -133,6 +139,8 @@ export interface LiveGameState {
   pitcher_id?: number | null;
   /** @nullable */
   pitcher_name?: string | null;
+  /** @nullable */
+  batter_id?: number | null;
   /** @nullable */
   batter_name?: string | null;
   /**
@@ -160,6 +168,8 @@ export interface LiveGameState {
   pitcher_game_h?: number | null;
   /** @nullable */
   pitcher_game_er?: number | null;
+  /** @nullable */
+  pitcher_game_pitch_mix?: TodayPitchMixEntry[] | null;
   current_at_bat_pitches: LivePitch[];
 }
 
@@ -169,6 +179,35 @@ export interface PredictionEntry {
   pct: number;
 }
 
+// ---------------------------------------------------------------------------
+// Blended prediction types
+// ---------------------------------------------------------------------------
+
+export interface BlendedComponentDetail {
+  pct: number;
+  weight: number;
+  n: number;
+}
+
+export interface BlendedPitchComponents {
+  baseline: BlendedComponentDetail;
+  count: BlendedComponentDetail;
+  prev_pitch: BlendedComponentDetail;
+  prev2_pitch: BlendedComponentDetail;
+}
+
+export interface BlendedPitchEntry {
+  pitch_type: string;
+  pitch_name: string;
+  pct: number;
+  baseline_pct: number;
+  pp_vs_baseline: number;
+  confidence: 'High' | 'Medium' | 'Low';
+  confidence_score: number;
+  why_short: string;
+  components: BlendedPitchComponents;
+}
+
 export interface GamePredictions {
   count_model: PredictionEntry[];
   count_model_n: number;
@@ -176,6 +215,16 @@ export interface GamePredictions {
   prev_pitch_model_n: number;
   prev2_pitch_model: PredictionEntry[];
   prev2_pitch_model_n: number;
+  /** @nullable */
+  blended_model?: BlendedPitchEntry[] | null;
+  /** @nullable */
+  top_prediction?: BlendedPitchEntry | null;
+  /** @nullable */
+  confidence?: string | null;
+  /** @nullable */
+  confidence_score?: number | null;
+  /** @nullable */
+  separation_pp?: number | null;
 }
 
 export type GetDashboardParams = {
@@ -284,3 +333,54 @@ export type AnalyticsParams = {
   batter_hand?: 'L' | 'R' | 'ALL';
   season?: number;
 };
+
+// ---------------------------------------------------------------------------
+// Batter pitch-type profile
+// ---------------------------------------------------------------------------
+
+export interface BatterPitchTypeEntry {
+  pitch_type: string;
+  pitch_name: string;
+  n: number;
+  /** @nullable */
+  whiff_rate: number | null;
+  /** @nullable */
+  chase_rate: number | null;
+  /** @nullable */
+  zone_rate: number | null;
+  /** @nullable */
+  woba: number | null;
+  /** @nullable */
+  run_value_per_100: number | null;
+}
+
+export interface BatterPitchProfile {
+  batter_id: number;
+  /** @nullable */
+  batter_name: string | null;
+  season: number;
+  pitch_type_profile: BatterPitchTypeEntry[];
+}
+
+// ---------------------------------------------------------------------------
+// Game plan deviation
+// ---------------------------------------------------------------------------
+
+export interface GamePlanDeviationRow {
+  pitch_type: string;
+  pitch_name: string;
+  today_pct: number;
+  season_pct: number;
+  pp_diff: number;
+  today_n: number;
+  season_n: number;
+}
+
+export interface GamePlanDeviation {
+  pitcher_id: number;
+  total_today: number;
+  waiting: boolean;
+  /** @nullable */
+  headline: string | null;
+  rows: GamePlanDeviationRow[];
+}

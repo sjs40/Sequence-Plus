@@ -1,0 +1,248 @@
+Goal
+Add a blended next-pitch prediction engine to the live game page. The app should stop showing three disconnected prediction panels as the main output and instead show one clear recommendation:
+* predicted pitch type
+* predicted probability
+* confidence level
+* short explanation
+* “why this prediction?” breakdown panel
+* batter weakness overlay
+* game plan deviation panel
+Keep the existing dashboard and live game structure, but improve the live game page around these features.
+ 
+⸻
+ 
+1. Blended Next Pitch Engine
+Create a backend endpoint or extend the existing /games/{game_pk}/predictions endpoint to return a blended prediction.
+Current models:
+* count model
+* previous pitch model
+* previous two-pitch model
+* baseline pitch mix
+Create a blended probability for each pitch type.
+Suggested blending logic:
+Start with pitcher baseline pitch mix.
+
+Then blend in contextual models using sample-size-aware weights:
+
+baseline_weight = 0.20
+count_weight = 0.25 * reliability(count_model_n)
+prev_pitch_weight = 0.25 * reliability(prev_pitch_model_n)
+prev2_pitch_weight = 0.30 * reliability(prev2_pitch_model_n)
+
+reliability(n) = min(1.0, n / 75)
+
+If a contextual model has no data, its weight should be zero.
+
+Normalize all active weights so final probabilities sum to 100%.
+This is intentionally simple and interpretable. Do not over-engineer this into ML yet.
+Important logic:
+* The highest blended probability should be the main prediction.
+* Do not rank primarily by “pp above baseline.” Use pp above baseline only as explanatory evidence.
+* A pitch can be +20 pp above baseline but still not be the top pitch. The best prediction is the highest final blended probability.
+* Include baseline percentage and pp above baseline for each pitch in the explanation.
+Return this shape:
+{
+  blended_model: [
+    {
+      pitch_type: "SL",
+      pitch_name: "Slider",
+      pct: 42.3,
+      baseline_pct: 28.1,
+      pp_vs_baseline: 14.2,
+      confidence: "Medium",
+      confidence_score: 0.64,
+      why_short: "Slider leads the blend: 42.3%, +14.2 pp vs baseline, supported by count and previous-pitch context.",
+      components: {
+        baseline: { pct: 28.1, weight: 0.20, n: 1200 },
+        count: { pct: 38.5, weight: 0.22, n: 66 },
+        prev_pitch: { pct: 44.0, weight: 0.25, n: 91 },
+        prev2_pitch: { pct: 50.0, weight: 0.17, n: 42 }
+      }
+    }
+  ],
+  top_prediction: { ...same as first row... }
+}
+Confidence logic:
+* High: confidence_score >= 0.75 and top pitch is at least 8 pp above second pitch
+* Medium: confidence_score >= 0.45
+* Low: otherwise
+confidence_score should reflect sample-size support and prediction separation:
+* sample support: weighted average reliability of active contextual models
+* separation: top pitch pct minus second pitch pct
+* simple formula is fine:  
+    * confidence_score = 0.7 * sample_support + 0.3 * min(1, separation_pp / 20)
+ 
+⸻
+ 
+2. Live Page UI: Main Prediction Card
+On LiveGame.tsx, replace the three prediction panels as the primary UI with a new “Next Pitch Prediction” card.
+The card should show:
+NEXT PITCH
+SLIDER
+42.3%
+Confidence: Medium
+
+Why:
+Slider leads the blend: 42.3%, +14.2 pp vs baseline, supported by count and previous-pitch context.
+Also show second and third most likely pitches beneath it in smaller rows.
+Example:
+2. FF 31.2%
+3. CH 14.8%
+Keep the old three-model panels available lower on the page under a collapsible section named “Model Components” or “Raw Model Outputs.”
+ 
+⸻
+ 
+3. “Why This Prediction?” Panel
+Add a panel below the main prediction card.
+For the top predicted pitch, display:
+Component	Usage	Weight	Sample
+Baseline	28.1%	20%	n=1200
+Count	38.5%	22%	n=66
+Previous Pitch	44.0%	25%	n=91
+Previous 2 Pitches	50.0%	17%	n=42
+Also show:
+* pp vs baseline
+* gap vs second pitch
+* confidence score
+The UI should be simple and mobile-friendly.
+ 
+⸻
+ 
+4. Batter Weakness Overlay
+Add batter-level stats by pitch type.
+Yes, this requires batter data. Do not create an entirely separate database yet. Use the existing pitches table and add batter aggregation functions.
+Add backend aggregation logic for the current batter:
+For each pitch type faced by the batter in 2026:
+* pitches seen
+* whiff rate
+* chase rate, if plate discipline location columns are available
+* in-zone rate, if location columns are available
+* wOBA or simple outcome value if enough batted-ball/result columns are available
+* fallback: in-play rate, strike rate, ball rate
+If the current database does not yet include the necessary columns for chase/wOBA/run value, update the data pipeline to retain these additional Statcast columns when available:
+plate_x
+plate_z
+zone
+type
+launch_speed
+launch_angle
+estimated_woba_using_speedangle
+woba_value
+delta_run_exp
+Also retain batter name if available.
+Add a backend function:
+get_batter_pitch_type_profile(batter_id: int, season: int)
+Return:
+{
+  batter_id: 123,
+  batter_name: "Aaron Judge",
+  season: 2026,
+  pitch_type_profile: [
+    {
+      pitch_type: "SL",
+      n: 220,
+      whiff_rate: 34.2,
+      chase_rate: 31.1,
+      zone_rate: 44.8,
+      woba: .281,
+      run_value_per_100: -1.2
+    }
+  ]
+}
+If a metric cannot be calculated, return null and make the UI gracefully show —.
+In the live page, show a “Batter Weakness” panel next to or below the prediction card:
+BATTER VS PITCH TYPE
+
+SL: 34% whiff, .281 wOBA
+FF: 18% whiff, .410 wOBA
+CH: 29% whiff, .305 wOBA
+For the top predicted pitch, add a short line:
+Matchup note: Batter has a 34% whiff rate and .281 wOBA vs sliders this season.
+Do not overclaim. If sample size is low, show “Low sample.”
+ 
+⸻
+ 
+5. Game Plan Deviation Panel
+Add a live “Game Plan Deviation” panel.
+Purpose: show how the pitcher’s current game usage differs from his 2026 season baseline.
+Backend:
+* From live game data, collect pitch types thrown by the current pitcher so far today.
+* Compare today’s pitch mix to the pitcher’s season baseline from the DuckDB data.
+* Return rows:
+{
+  pitch_type: "SL",
+  today_pct: 41.2,
+  season_pct: 28.1,
+  pp_diff: 13.1,
+  today_n: 21,
+  season_n: 1200
+}
+UI: Show a compact table/card:
+GAME PLAN DEVIATION
+
+Slider: 41% today vs 28% season (+13 pp)
+Fastball: 32% today vs 45% season (-13 pp)
+Changeup: 14% today vs 10% season (+4 pp)
+Also show one simple headline:
+Today’s plan: More sliders, fewer fastballs than usual.
+Rules:
+* Only show this once pitcher has thrown at least 15 pitches today.
+* If fewer than 15 pitches, show: “Waiting for more pitches before reading game plan.”
+* Sort by absolute pp_diff descending.
+* Flag deviations above 8 pp.
+This panel is high priority.
+ 
+⸻
+ 
+6. API Contract Updates
+Update OpenAPI spec and generated client if the project uses generated API clients.
+Current endpoints include:
+* /api/games/{game_pk}/live
+* /api/games/{game_pk}/predictions
+Either extend /predictions or create:
+* /api/games/{game_pk}/next-pitch
+* /api/batters/{batter_id}/pitch-profile
+* /api/games/{game_pk}/game-plan-deviation
+Prefer fewer round trips if easy. It is acceptable to extend /predictions with:
+* blended_model
+* top_prediction
+* batter_pitch_type_profile
+* game_plan_deviation
+ 
+⸻
+ 
+7. UI Layout
+On the live game page, order should be:
+1. Game state header
+2. Count / bases / pitcher-batter info
+3. Current at-bat strike zone
+4. Next Pitch Prediction card
+5. Why This Prediction panel
+6. Batter Weakness panel
+7. Game Plan Deviation panel
+8. Collapsible raw model outputs
+Make it work on mobile first.
+ 
+⸻
+ 
+8. Production Cleanup
+
+* Keep /games/test/live and /games/test/predictions for development.
+* Add clear “Demo/Test” label if using the test game.
+ 
+⸻
+ 
+9. Acceptance Criteria
+The app should:
+* Load live game page without breaking existing functionality.
+* Show one blended next-pitch prediction.
+* Show confidence level and short explanation.
+* Show component breakdown for the top pitch.
+* Show batter pitch-type weakness stats when available.
+* Show game plan deviation after enough pitches.
+* Keep old model outputs accessible but deprioritized.
+* Handle missing data gracefully.
+* Avoid false precision when sample sizes are low.
+* Run without TypeScript errors.
+* Update backend tests or add simple tests for the blended prediction logic.
+Do not rewrite the whole app. Keep the existing architecture and add this iteration cleanly.

@@ -19,6 +19,9 @@ KEEP_COLS = [
     "stand", "p_throws", "balls", "strikes", "pitch_type", "pitch_name",
     "description", "events", "at_bat_number", "pitch_number",
     "on_1b", "on_2b", "on_3b",
+    "plate_x", "plate_z", "zone",
+    "launch_speed", "launch_angle",
+    "estimated_woba_using_speedangle", "woba_value", "delta_run_exp",
 ]
 
 
@@ -101,9 +104,12 @@ def process_df(df: pd.DataFrame) -> pd.DataFrame:
     df = df.drop(columns=["description_norm"], errors="ignore")
 
     # Ensure required columns exist with None if missing
-    for col in KEEP_COLS + ["count", "prior_pitch_type", "prior_pitch_description",
-                             "prior2_pitch_type", "prior2_pitch_description",
-                             "prior_sequence_key", "prior2_sequence_key"]:
+    all_cols = KEEP_COLS + [
+        "count", "prior_pitch_type", "prior_pitch_description",
+        "prior2_pitch_type", "prior2_pitch_description",
+        "prior_sequence_key", "prior2_sequence_key",
+    ]
+    for col in all_cols:
         if col not in df.columns:
             df[col] = None
 
@@ -136,7 +142,10 @@ def upsert_df(df: pd.DataFrame):
             count, prior_pitch_type, prior_pitch_description,
             prior2_pitch_type, prior2_pitch_description,
             prior_sequence_key, prior2_sequence_key,
-            on_1b, on_2b, on_3b
+            on_1b, on_2b, on_3b,
+            plate_x, plate_z, zone,
+            launch_speed, launch_angle,
+            estimated_woba_using_speedangle, woba_value, delta_run_exp
         FROM staging
     """)
     count = con.execute("SELECT COUNT(*) FROM pitches").fetchone()[0]
@@ -177,65 +186,55 @@ def load_dev_data():
         combined = pd.concat(all_dfs, ignore_index=True)
         upsert_df(combined)
         save_parquet(combined)
-        ts = datetime.datetime.utcnow().isoformat()
-        set_last_updated(ts)
-        print(f"Dev data load complete. Last updated: {ts}")
-    else:
-        print("No data loaded.")
+
+    ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    set_last_updated(ts)
+    print(f"Done. Last updated: {ts}")
 
 
 def load_full_season():
-    """Load full 2026 season data. Manual only — do not run automatically."""
+    """Load all 2026 statcast data (manual only, slow)."""
     pybaseball.cache.enable()
-    print("Loading FULL 2026 season data. This will take a while...")
+    print("Loading full 2026 season via statcast()...")
     init_db()
-
-    start = "2026-03-01"
-    end = datetime.date.today().isoformat()
-
     try:
-        raw = pybaseball.statcast(start_dt=start, end_dt=end)
+        raw = pybaseball.statcast("2026-03-20", "2026-12-31")
         if raw is None or raw.empty:
             print("No data returned.")
             return
-        print(f"Got {len(raw):,} raw rows")
         processed = process_df(raw)
         upsert_df(processed)
         save_parquet(processed)
-        ts = datetime.datetime.utcnow().isoformat()
+        ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
         set_last_updated(ts)
-        print(f"Full season load complete. Last updated: {ts}")
+        print(f"Done. {len(processed):,} pitches loaded.")
     except Exception as e:
         print(f"Error: {e}")
-        raise
 
 
 def update_daily():
-    """Append yesterday and today's data (incremental update)."""
+    """Append data from yesterday and today."""
     pybaseball.cache.enable()
+    init_db()
     today = datetime.date.today()
     yesterday = today - datetime.timedelta(days=1)
-    print(f"Updating daily data: {yesterday} to {today}")
-
-    init_db()
+    print(f"Updating data from {yesterday} to {today}...")
     try:
-        raw = pybaseball.statcast(start_dt=str(yesterday), end_dt=str(today))
+        raw = pybaseball.statcast(str(yesterday), str(today))
         if raw is None or raw.empty:
             print("No new data.")
             return
-        print(f"Got {len(raw):,} raw rows")
         processed = process_df(raw)
         upsert_df(processed)
-        ts = datetime.datetime.utcnow().isoformat()
+        ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
         set_last_updated(ts)
-        print(f"Daily update complete. Last updated: {ts}")
+        print(f"Done. Appended {len(processed):,} pitches.")
     except Exception as e:
         print(f"Error: {e}")
-        raise
 
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else None
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "load_dev_data":
         load_dev_data()
     elif cmd == "load_full_season":
@@ -244,4 +243,3 @@ if __name__ == "__main__":
         update_daily()
     else:
         print("Usage: python data_pipeline.py [load_dev_data|load_full_season|update_daily]")
-        sys.exit(1)

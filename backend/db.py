@@ -44,12 +44,33 @@ def init_db():
             on_1b BIGINT,
             on_2b BIGINT,
             on_3b BIGINT,
+            plate_x DOUBLE,
+            plate_z DOUBLE,
+            zone INTEGER,
+            launch_speed DOUBLE,
+            launch_angle DOUBLE,
+            estimated_woba_using_speedangle DOUBLE,
+            woba_value DOUBLE,
+            delta_run_exp DOUBLE,
             PRIMARY KEY (game_pk, at_bat_number, pitch_number, pitcher)
         )
     """)
     # Migrate: add new columns if they don't exist yet (existing DBs)
     existing = {row[1] for row in con.execute("PRAGMA table_info(pitches)").fetchall()}
-    for col, dtype in [("on_1b", "BIGINT"), ("on_2b", "BIGINT"), ("on_3b", "BIGINT")]:
+    new_cols = [
+        ("on_1b", "BIGINT"),
+        ("on_2b", "BIGINT"),
+        ("on_3b", "BIGINT"),
+        ("plate_x", "DOUBLE"),
+        ("plate_z", "DOUBLE"),
+        ("zone", "INTEGER"),
+        ("launch_speed", "DOUBLE"),
+        ("launch_angle", "DOUBLE"),
+        ("estimated_woba_using_speedangle", "DOUBLE"),
+        ("woba_value", "DOUBLE"),
+        ("delta_run_exp", "DOUBLE"),
+    ]
+    for col, dtype in new_cols:
         if col not in existing:
             con.execute(f"ALTER TABLE pitches ADD COLUMN {col} {dtype}")
     con.execute("""

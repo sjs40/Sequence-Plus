@@ -7,6 +7,9 @@ import type {
   PutAwayProfile,
   EntropyScore,
   AnalyticsParams,
+  BatterPitchProfile,
+  GamePlanDeviation,
+  TodayPitchMixEntry,
 } from "./api.schemas";
 
 function buildParams(params: AnalyticsParams): string {
@@ -116,6 +119,105 @@ export function useGetEntropyScore<TData = EntropyScore, TError = unknown>(
     queryFn: ({ signal }) =>
       customFetch<EntropyScore>(`/api/entropy-score?${buildParams(params)}`, { signal }),
     enabled: !!params.pitcher_id,
+    ...options,
+  });
+  return Object.assign(query, { queryKey });
+}
+
+// ---------------------------------------------------------------------------
+// Batter Pitch Profile
+// ---------------------------------------------------------------------------
+
+export const getBatterPitchProfile = (
+  batterId: number,
+  season: number,
+  batterName?: string,
+): Promise<BatterPitchProfile> => {
+  const p = new URLSearchParams({ season: String(season) });
+  if (batterName) p.set("batter_name", batterName);
+  return customFetch<BatterPitchProfile>(`/api/batters/${batterId}/pitch-profile?${p.toString()}`);
+};
+
+export const getGetBatterPitchProfileQueryKey = (batterId: number, season: number): QueryKey =>
+  ["batter-pitch-profile", batterId, season] as const;
+
+export function useGetBatterPitchProfile<TData = BatterPitchProfile, TError = unknown>(
+  batterId: number | null | undefined,
+  season: number,
+  batterName?: string,
+  options?: UseQueryOptions<BatterPitchProfile, TError, TData>,
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryKey = getGetBatterPitchProfileQueryKey(batterId ?? 0, season);
+  const query = useQuery<BatterPitchProfile, TError, TData>({
+    queryKey,
+    queryFn: ({ signal }) => {
+      const p = new URLSearchParams({ season: String(season) });
+      if (batterName) p.set("batter_name", batterName);
+      return customFetch<BatterPitchProfile>(
+        `/api/batters/${batterId}/pitch-profile?${p.toString()}`,
+        { signal },
+      );
+    },
+    enabled: !!batterId,
+    ...options,
+  });
+  return Object.assign(query, { queryKey });
+}
+
+// ---------------------------------------------------------------------------
+// Game Plan Deviation
+// ---------------------------------------------------------------------------
+
+export const getGamePlanDeviation = (
+  gamePk: string | number,
+  pitcherId: number,
+  todayMix?: TodayPitchMixEntry[],
+): Promise<GamePlanDeviation> => {
+  const isTest = String(gamePk) === "test";
+  if (isTest) {
+    return customFetch<GamePlanDeviation>(
+      `/api/games/test/game-plan-deviation?pitcher_id=${pitcherId}`,
+    );
+  }
+  const p = new URLSearchParams({ pitcher_id: String(pitcherId) });
+  if (todayMix && todayMix.length > 0) {
+    p.set("today_mix", JSON.stringify(todayMix));
+  }
+  return customFetch<GamePlanDeviation>(`/api/games/${gamePk}/game-plan-deviation?${p.toString()}`);
+};
+
+export const getGetGamePlanDeviationQueryKey = (
+  gamePk: string | number,
+  pitcherId: number,
+): QueryKey => ["game-plan-deviation", gamePk, pitcherId] as const;
+
+export function useGetGamePlanDeviation<TData = GamePlanDeviation, TError = unknown>(
+  gamePk: string | number,
+  pitcherId: number | null | undefined,
+  todayMix?: TodayPitchMixEntry[] | null,
+  options?: UseQueryOptions<GamePlanDeviation, TError, TData>,
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryKey = getGetGamePlanDeviationQueryKey(gamePk, pitcherId ?? 0);
+  const query = useQuery<GamePlanDeviation, TError, TData>({
+    queryKey,
+    queryFn: ({ signal }) => {
+      const isTest = String(gamePk) === "test";
+      if (isTest) {
+        return customFetch<GamePlanDeviation>(
+          `/api/games/test/game-plan-deviation?pitcher_id=${pitcherId}`,
+          { signal },
+        );
+      }
+      const p = new URLSearchParams({ pitcher_id: String(pitcherId) });
+      if (todayMix && todayMix.length > 0) {
+        p.set("today_mix", JSON.stringify(todayMix));
+      }
+      return customFetch<GamePlanDeviation>(
+        `/api/games/${gamePk}/game-plan-deviation?${p.toString()}`,
+        { signal },
+      );
+    },
+    enabled: !!pitcherId,
     ...options,
   });
   return Object.assign(query, { queryKey });

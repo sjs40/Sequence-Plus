@@ -210,6 +210,134 @@ MOCK_ENTROPY_SCORE = {
     "label": "Moderate",
 }
 
+# ---------------------------------------------------------------------------
+# Blended prediction mock (Imanaga, count 2-1, prev ST|Ball)
+# ---------------------------------------------------------------------------
+
+_MOCK_BLENDED_TOP = {
+    "pitch_type": "FS",
+    "pitch_name": "Split-Finger",
+    "pct": 39.2,
+    "baseline_pct": 41.8,
+    "pp_vs_baseline": -2.6,
+    "confidence": "Medium",
+    "confidence_score": 0.61,
+    "why_short": "Split-Finger leads the blend: 39.2%, -2.6 pp vs baseline, supported by count and previous-pitch context.",
+    "components": {
+        "baseline": {"pct": 41.8, "weight": 20.0, "n": 467},
+        "count": {"pct": 38.5, "weight": 25.0, "n": 61},
+        "prev_pitch": {"pct": 36.4, "weight": 25.0, "n": 88},
+        "prev2_pitch": {"pct": 0.0, "weight": 0.0, "n": 0},
+    },
+}
+
+MOCK_BLENDED_PREDICTION = {
+    "blended_model": [
+        _MOCK_BLENDED_TOP,
+        {
+            "pitch_type": "FF",
+            "pitch_name": "4-Seam Fastball",
+            "pct": 37.4,
+            "baseline_pct": 41.3,
+            "pp_vs_baseline": -3.9,
+            "confidence": "Medium",
+            "confidence_score": 0.61,
+            "why_short": "4-Seam Fastball: 37.4%, -3.9 pp vs baseline.",
+            "components": {
+                "baseline": {"pct": 41.3, "weight": 20.0, "n": 467},
+                "count": {"pct": 43.5, "weight": 25.0, "n": 61},
+                "prev_pitch": {"pct": 29.5, "weight": 25.0, "n": 88},
+                "prev2_pitch": {"pct": 0.0, "weight": 0.0, "n": 0},
+            },
+        },
+        {
+            "pitch_type": "ST",
+            "pitch_name": "Sweeper",
+            "pct": 17.8,
+            "baseline_pct": 14.3,
+            "pp_vs_baseline": 3.5,
+            "confidence": "Medium",
+            "confidence_score": 0.61,
+            "why_short": "Sweeper: 17.8%, +3.5 pp vs baseline.",
+            "components": {
+                "baseline": {"pct": 14.3, "weight": 20.0, "n": 467},
+                "count": {"pct": 13.1, "weight": 25.0, "n": 61},
+                "prev_pitch": {"pct": 22.7, "weight": 25.0, "n": 88},
+                "prev2_pitch": {"pct": 0.0, "weight": 0.0, "n": 0},
+            },
+        },
+        {
+            "pitch_type": "SI",
+            "pitch_name": "Sinker",
+            "pct": 3.7,
+            "baseline_pct": 1.7,
+            "pp_vs_baseline": 2.0,
+            "confidence": "Medium",
+            "confidence_score": 0.61,
+            "why_short": "Sinker: 3.7%, +2.0 pp vs baseline.",
+            "components": {
+                "baseline": {"pct": 1.7, "weight": 20.0, "n": 467},
+                "count": {"pct": 4.9, "weight": 25.0, "n": 61},
+                "prev_pitch": {"pct": 3.4, "weight": 25.0, "n": 88},
+                "prev2_pitch": {"pct": 0.0, "weight": 0.0, "n": 0},
+            },
+        },
+    ],
+    "top_prediction": _MOCK_BLENDED_TOP,
+    "confidence": "Medium",
+    "confidence_score": 0.61,
+    "separation_pp": 1.8,
+}
+
+# ---------------------------------------------------------------------------
+# Batter pitch-type profile mock (Aaron Judge, batter_id=592450)
+# ---------------------------------------------------------------------------
+
+MOCK_BATTER_PROFILE = {
+    "batter_id": 592450,
+    "batter_name": "Aaron Judge",
+    "season": 2026,
+    "pitch_type_profile": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "n": 312,
+         "whiff_rate": 18.2, "chase_rate": None, "zone_rate": None, "woba": 0.431, "run_value_per_100": 2.8},
+        {"pitch_type": "FS", "pitch_name": "Split-Finger", "n": 198,
+         "whiff_rate": 34.1, "chase_rate": None, "zone_rate": None, "woba": 0.312, "run_value_per_100": -1.4},
+        {"pitch_type": "ST", "pitch_name": "Sweeper", "n": 144,
+         "whiff_rate": 28.4, "chase_rate": None, "zone_rate": None, "woba": 0.289, "run_value_per_100": -0.9},
+        {"pitch_type": "SI", "pitch_name": "Sinker", "n": 47,
+         "whiff_rate": 11.8, "chase_rate": None, "zone_rate": None, "woba": 0.358, "run_value_per_100": 1.1},
+    ],
+}
+
+# ---------------------------------------------------------------------------
+# Game plan deviation mock (Imanaga today: more Sweeper, fewer Fastball)
+# ---------------------------------------------------------------------------
+
+MOCK_GAME_PLAN_DEVIATION = {
+    "pitcher_id": 684007,
+    "total_today": 62,
+    "waiting": False,
+    "headline": "More Sweeper, fewer 4-Seam Fastball than usual.",
+    "rows": [
+        {"pitch_type": "FF", "pitch_name": "4-Seam Fastball",
+         "today_pct": 25.8, "season_pct": 41.3, "pp_diff": -15.5, "today_n": 16, "season_n": 193},
+        {"pitch_type": "ST", "pitch_name": "Sweeper",
+         "today_pct": 25.8, "season_pct": 14.3, "pp_diff": 11.5, "today_n": 16, "season_n": 67},
+        {"pitch_type": "FS", "pitch_name": "Split-Finger",
+         "today_pct": 41.9, "season_pct": 41.8, "pp_diff": 0.1, "today_n": 26, "season_n": 195},
+        {"pitch_type": "SI", "pitch_name": "Sinker",
+         "today_pct": 6.5, "season_pct": 1.7, "pp_diff": 4.8, "today_n": 4, "season_n": 8},
+    ],
+}
+
+# Today's game pitch mix for the mock live game
+MOCK_TODAY_PITCH_MIX = [
+    {"pitch_type": "FS", "pitch_name": "Split-Finger", "n": 26},
+    {"pitch_type": "FF", "pitch_name": "4-Seam Fastball", "n": 16},
+    {"pitch_type": "ST", "pitch_name": "Sweeper", "n": 16},
+    {"pitch_type": "SI", "pitch_name": "Sinker", "n": 4},
+]
+
 
 def get_mock_dashboard(pitcher_id: int, batter_hand: str, season: int) -> dict:
     """Return mock dashboard data for a given pitcher."""

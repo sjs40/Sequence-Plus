@@ -1,5 +1,6 @@
 import os
 import sys
+import json
 import datetime
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -12,10 +13,12 @@ from player_lookup import get_pitchers as _get_pitchers
 from aggregations import (
     get_baseline, get_count_matrix, get_previous_pitch_matrix, get_previous_two_pitch_matrix,
     get_runner_config_matrix, get_leverage_tier_mix, get_putaway_profile, compute_entropy_score,
+    compute_blended_prediction, get_batter_pitch_type_profile, get_game_plan_deviation,
 )
 from mock_data import (
     MOCK_PITCHERS, get_mock_dashboard,
     MOCK_RUNNER_CONFIG_MATRIX, MOCK_LEVERAGE_TIERS, MOCK_PUTAWAY_PROFILE, MOCK_ENTROPY_SCORE,
+    MOCK_BLENDED_PREDICTION, MOCK_BATTER_PROFILE, MOCK_GAME_PLAN_DEVIATION, MOCK_TODAY_PITCH_MIX,
 )
 from mlb_api import get_today_games, get_live_game
 
@@ -85,7 +88,6 @@ def get_dashboard(
         return _cache[key]
 
     if not has_data():
-        # Return mock data prominently labeled
         data = get_mock_dashboard(pitcher_id, batter_hand, season)
         _cache[key] = data
         return data
@@ -101,9 +103,11 @@ def get_dashboard(
 
     total_pitches = sum(e["n"] for e in baseline)
 
-    # Fetch pitcher name
     pitchers = _get_pitchers()
-    pitcher_info = next((p for p in pitchers if p["pitcher_id"] == pitcher_id), {"pitcher_id": pitcher_id, "name": str(pitcher_id)})
+    pitcher_info = next(
+        (p for p in pitchers if p["pitcher_id"] == pitcher_id),
+        {"pitcher_id": pitcher_id, "name": str(pitcher_id)},
+    )
 
     result = {
         "pitcher": pitcher_info,
@@ -132,7 +136,6 @@ def refresh_dev():
     _invalidate_cache()
 
     try:
-        # Import and run the data pipeline
         from data_pipeline import load_dev_data
         load_dev_data()
         ts = get_last_updated()
@@ -170,6 +173,7 @@ def _mock_live_game() -> dict:
         "on_third": False,
         "pitcher_id": 684007,
         "pitcher_name": "Shota Imanaga",
+        "batter_id": 592450,
         "batter_name": "Aaron Judge",
         "batter_stand": "R",
         # Season stats (2026 real-ish)
@@ -184,6 +188,8 @@ def _mock_live_game() -> dict:
         "pitcher_game_bb": 1,
         "pitcher_game_h": 4,
         "pitcher_game_er": 1,
+        # Pitch mix thrown today (for game plan deviation)
+        "pitcher_game_pitch_mix": MOCK_TODAY_PITCH_MIX,
         # 3 pitches thrown in current at-bat (2 balls + 1 strike = 2-1 count)
         "current_at_bat_pitches": [
             {
@@ -246,7 +252,7 @@ def game_test_live():
 @app.get("/games/test/predictions")
 def game_test_predictions(
     pitcher_id: int = Query(default=684007),
-    count: str = Query(default="2-1"),
+    count: str = Query(default=None),
     prev_pitch: str = Query(default=None),
     prev2_pitch: str = Query(default=None),
     batter_hand: str = Query(default=None),
@@ -260,6 +266,18 @@ def game_test_predictions(
         prev2_pitch=prev2_pitch,
         batter_hand=batter_hand,
     )
+
+
+@app.get("/games/test/game-plan-deviation")
+def game_test_deviation(pitcher_id: int = Query(default=684007)):
+    """Return game plan deviation for the test game."""
+    if not has_data():
+        return MOCK_GAME_PLAN_DEVIATION
+    try:
+        result = get_game_plan_deviation(pitcher_id, 2026, MOCK_TODAY_PITCH_MIX)
+        return result
+    except Exception:
+        return MOCK_GAME_PLAN_DEVIATION
 
 
 @app.get("/games/{game_pk}/live")
@@ -280,21 +298,26 @@ def game_predictions(
     prev2_pitch: str = Query(default=None),
     batter_hand: str = Query(default=None),
 ):
-    """Return pitch predictions for three models based on current game state."""
+    """Return pitch predictions for three models + blended model based on current game state."""
     if not has_data():
-        return {"count_model": [], "prev_pitch_model": [], "prev2_pitch_model": []}
+        return {
+            "count_model": [], "prev_pitch_model": [], "prev2_pitch_model": [],
+            "count_model_n": 0, "prev_pitch_model_n": 0, "prev2_pitch_model_n": 0,
+            **MOCK_BLENDED_PREDICTION,
+        }
 
-    # Normalize batter_hand: accept L/R from live feed, fall back to ALL
     hand = batter_hand if batter_hand in ("L", "R") else "ALL"
 
     try:
         baseline = get_baseline(pitcher_id, hand, 2026)
-        # If no data for the specific hand, fall back to ALL
         if not baseline and hand != "ALL":
             hand = "ALL"
             baseline = get_baseline(pitcher_id, hand, 2026)
         if not baseline:
-            return {"count_model": [], "prev_pitch_model": [], "prev2_pitch_model": []}
+            return {
+                "count_model": [], "prev_pitch_model": [], "prev2_pitch_model": [],
+                "count_model_n": 0, "prev_pitch_model_n": 0, "prev2_pitch_model_n": 0,
+            }
 
         def _to_predictions(matrix_rows: list[dict], context_key: str) -> tuple[list[dict], int]:
             for row in matrix_rows:
@@ -333,7 +356,17 @@ def game_predictions(
             matrix = get_previous_two_pitch_matrix(pitcher_id, hand, 2026, baseline)
             prev2_pitch_model, prev2_pitch_model_n = _to_predictions(matrix, prev2_pitch)
 
-        return {
+        # Blended prediction
+        blended = compute_blended_prediction(
+            pitcher_id=pitcher_id,
+            batter_hand=hand,
+            season=2026,
+            count=count,
+            prev_pitch_key=prev_pitch,
+            prev2_pitch_key=prev2_pitch,
+        )
+
+        result = {
             "count_model": count_model,
             "count_model_n": count_model_n,
             "prev_pitch_model": prev_pitch_model,
@@ -341,8 +374,59 @@ def game_predictions(
             "prev2_pitch_model": prev2_pitch_model,
             "prev2_pitch_model_n": prev2_pitch_model_n,
         }
+        if blended:
+            result.update(blended)
+        return result
+
     except Exception:
-        return {"count_model": [], "prev_pitch_model": [], "prev2_pitch_model": []}
+        return {
+            "count_model": [], "prev_pitch_model": [], "prev2_pitch_model": [],
+            "count_model_n": 0, "prev_pitch_model_n": 0, "prev2_pitch_model_n": 0,
+        }
+
+
+@app.get("/games/{game_pk}/game-plan-deviation")
+def game_deviation(
+    game_pk: int,
+    pitcher_id: int = Query(...),
+    today_mix: str = Query(default=None),
+):
+    """Return how today's pitch mix deviates from the pitcher's season baseline."""
+    if not has_data():
+        return MOCK_GAME_PLAN_DEVIATION
+    try:
+        if today_mix:
+            today_pitches = json.loads(today_mix)
+        else:
+            today_pitches = []
+        result = get_game_plan_deviation(pitcher_id, 2026, today_pitches)
+        return result
+    except Exception:
+        return MOCK_GAME_PLAN_DEVIATION
+
+
+@app.get("/batters/{batter_id}/pitch-profile")
+def batter_pitch_profile(
+    batter_id: int,
+    season: int = Query(default=2026),
+    batter_name: str = Query(default=None),
+):
+    """Return batter pitch-type profile from the pitches table."""
+    if not has_data():
+        return MOCK_BATTER_PROFILE
+    try:
+        result = get_batter_pitch_type_profile(batter_id, season)
+        # If no data in DB, fall back to mock for known test batter
+        if not result["pitch_type_profile"]:
+            if batter_id == 592450:  # Aaron Judge
+                return MOCK_BATTER_PROFILE
+            return result
+        # Populate batter_name from query param if provided
+        if batter_name and not result.get("batter_name"):
+            result["batter_name"] = batter_name
+        return result
+    except Exception:
+        return MOCK_BATTER_PROFILE
 
 
 @app.get("/runner-config-matrix")
